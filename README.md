@@ -4,7 +4,7 @@
 
 Repovision is a local, read-only workspace for understanding repositories. It indexes source files across common languages and resolves Python symbols and dependencies. It builds a graph from source and uses that graph for search, call-flow exploration, and potential change-impact analysis.
 
-[Project showcase](https://pranav-teja-aluvala.github.io/Repovision/) · [Download v0.1.0](https://github.com/Pranav-Teja-Aluvala/Repovision/releases/tag/v0.1.0)
+[Project showcase](https://pranav-teja-aluvala.github.io/Repovision/) · [Download v0.2.0](https://github.com/Pranav-Teja-Aluvala/Repovision/releases/tag/v0.2.0)
 
 ## Screenshots
 
