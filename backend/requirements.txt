@@ -1,0 +1,7 @@
+fastapi>=0.115,<1
+uvicorn>=0.34,<1
+networkx>=3.4,<4
+langgraph>=1,<2
+
+onnxruntime>=1.22,<2
+tokenizers>=0.21,<1
