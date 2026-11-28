@@ -614,3 +614,23 @@ kbd { padding: 0 4px; border: 1px solid #d6e0ee; border-radius: 4px; color: var(
   .structure-parent { padding: 8px; }
   .structure-parent h2 { font-size: 16px; }
 }
+
+.review-intro h1 { font-size: clamp(2.25rem, 6vw, 3.5rem); margin: .25rem 0; letter-spacing: -.055em; }
+.review-intro > svg { color: #1a64c8; }
+.review-form, .review-toolbar { display: flex; align-items: end; flex-wrap: wrap; gap: .8rem; margin: 1rem 0; }
+.review-form label { display: grid; gap: .35rem; }
+.review-form input { padding: .6rem; border: 1px solid #aebfd5; border-radius: .5rem; color: #162942; }
+.review-grid { display: grid; grid-template-columns: minmax(11rem, 1fr) minmax(0, 3fr); gap: 1rem; padding-bottom: 2rem; }
+.review-changes, .review-impact { background: #fff; padding: 1rem; border: 1px solid #dce5ef; border-radius: 1rem; min-width: 0; }
+.review-changes button { display: block; width: 100%; text-align: left; padding: .6rem; background: none; border: 0; border-radius: .5rem; overflow-wrap: anywhere; }
+.review-changes button[aria-pressed=true] { background: #fff0de; color: #693813; }
+.review-changes small { display: block; color: #506681; }
+.review-changes .review-symbol { padding-left: 1.25rem; }
+.review-toolbar { justify-content: space-between; align-items: center; margin-top: 0; }
+.review-graph { position: relative; min-height: 320px; height: min(45vh, 420px); display: flex; overflow: hidden; border: 1px solid #d7e3f0; border-radius: .75rem; }
+.review-graph .graph-view { flex: 1; min-width: 0; }
+.review-evidence { display: flex; flex-wrap: wrap; gap: .45rem; margin: .8rem 0; }
+.review-source { background: #142137; color: #edf4ff; padding: .8rem; overflow: auto; border-radius: .55rem; }
+.review-source span { display: block; }
+.review-source .source-highlight { background: #503921; color: #ffe2b8; }
+@media (max-width: 720px) { .review-grid { grid-template-columns: 1fr; } }

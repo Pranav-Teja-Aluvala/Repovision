@@ -26,9 +26,12 @@ from .ingest import IndexError, RepositoryError, github_snapshot, local_snapshot
 from .investigation import InvestigationError, investigate, model_status
 from .repo_ai import ModelError, Provider, answer_question, chatgpt_prompt, generate_brief, import_brief, provider
 
+from .review import compare, revisions
+
 PROJECT = Path(__file__).resolve().parents[2]
 ALLOWED_ORIGINS = {"http://127.0.0.1:8765", "http://localhost:8765", "http://127.0.0.1:5173", "http://localhost:5173"}
 indexes: OrderedDict[str, CodeGraph] = OrderedDict()
+review_indexes: dict[str, CodeGraph] = {}
 index_lock = Lock()
 investigation_lock = Lock()
 cloud_lock = Lock()
@@ -40,6 +43,7 @@ async def lifespan(_app: FastAPI):
     indexes["sample"] = CodeGraph(local_snapshot(str(PROJECT / "examples" / "waypoint")))
     yield
     indexes.clear()
+    review_indexes.clear()
 
 
 app = FastAPI(title="Repovision", version="0.1.0", lifespan=lifespan, docs_url=None, redoc_url=None)
@@ -103,6 +107,8 @@ async def invalid_request(_request: Request, exc: RequestValidationError):
 
 def get_graph(repo_id: str) -> CodeGraph:
     with cache_lock:
+        if repo_id in review_indexes:
+            return review_indexes[repo_id]
         graph = indexes.get(repo_id)
         if graph is None:
             raise HTTPException(404, {"code": "index_expired", "message": "This index is no longer available. Open the repository again to continue."})
@@ -149,6 +155,37 @@ def get_index(repo_id: str):
     return {"id": repo_id, **get_graph(repo_id).data()}
 
 
+class CompareRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    base: str = Field(default="", max_length=120)
+    head: str = Field(default="", max_length=120)
+
+
+@app.post("/api/repositories/{repo_id}/compare")
+def compare_revisions(repo_id: str, request: CompareRequest):
+    graph = get_graph(repo_id)
+    demo = repo_id == "sample" and not request.base and not request.head
+    if not demo and (not request.base or not request.head):
+        raise HTTPException(400, "Enter both a base revision and a head revision.")
+    if not index_lock.acquire(blocking=False):
+        raise HTTPException(409, "An index is already running. Try again once it finishes.")
+    try:
+        base, head = revisions(graph, demo, request.base, request.head)
+        before, after = CodeGraph(base), CodeGraph(head)
+        changes = compare(before, after)
+        base_id, head_id = uuid4().hex, uuid4().hex
+        with cache_lock:
+            review_indexes.clear()
+            review_indexes.update({base_id: before, head_id: after})
+        return {"base": {"id": base_id, **before.data()}, "head": {"id": head_id, **after.data()}, "changes": changes}
+    except RepositoryError as exc:
+        raise HTTPException(exc.status, {"code": exc.code, "message": str(exc)}) from exc
+    except (IndexError, OSError) as exc:
+        raise HTTPException(400, str(exc) if isinstance(exc, IndexError) else "The revision could not be read.") from exc
+    finally:
+        index_lock.release()
+
+
 @app.get("/api/repositories/{repo_id}/briefing")
 def briefing(repo_id: str):
     return build_briefing(get_graph(repo_id))
@@ -170,8 +207,8 @@ def source(repo_id: str, node: str = Query(max_length=700), start: int | None = 
 
 
 @app.get("/api/repositories/{repo_id}/neighborhood")
-def neighborhood(repo_id: str, node: str = Query(max_length=700), direction: Literal["incoming", "outgoing"] = "outgoing", depth: int = Query(default=3, ge=1, le=6), trace: bool = False):
-    return get_node(repo_id, node).neighborhood(node, direction, depth, trace=trace)
+def neighborhood(repo_id: str, node: str = Query(max_length=700), direction: Literal["incoming", "outgoing"] = "outgoing", depth: int = Query(default=3, ge=1, le=6), trace: bool = False, include_endpoints: bool = False):
+    return get_node(repo_id, node).neighborhood(node, direction, depth, trace=trace, include_endpoints=include_endpoints)
 
 
 @app.get("/api/model")

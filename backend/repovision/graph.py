@@ -285,7 +285,7 @@ class CodeGraph:
                         return results
         return results
 
-    def neighborhood(self, symbol: str, direction: str, depth: int = 3, *, trace: bool = False) -> dict:
+    def neighborhood(self, symbol: str, direction: str, depth: int = 3, *, trace: bool = False, include_endpoints: bool = False) -> dict:
         if symbol not in self.nodes:
             raise KeyError(symbol)
         distances = {symbol: 0}
@@ -299,10 +299,10 @@ class CodeGraph:
                 continue
             incoming = direction == "incoming" or (trace and self.nodes[current]["kind"] == "endpoint")
             relations = self.network.in_edges(current, keys=True) if incoming else self.network.out_edges(current, keys=True)
-            for a, b, kind in relations:
-                if kind not in allowed:
-                    continue
-                other = a if incoming else b
+            steps = [(a, b, kind, a if incoming else b) for a, b, kind in relations if kind in allowed]
+            if incoming and include_endpoints and not trace:
+                steps.extend((a, b, kind, b) for a, b, kind in self.network.out_edges(current, keys=True) if kind == "exposes")
+            for a, b, kind, other in steps:
                 edge = self.edges[(a, b, kind)]["id"]
                 if other not in distances:
                     if len(distances) >= 160:

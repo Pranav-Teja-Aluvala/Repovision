@@ -47,6 +47,7 @@ Run `.\start.ps1 -Setup` to refresh dependencies and rebuild after source change
 - **Interview prep** provides practice questions with source-backed talking points. **Copy practice notes** includes the source paths and line numbers.
 - In the **Code map**, select **Structure**, **Dependencies**, **Call paths**, or **Complexity**.
 - **Structure** opens one level of files and symbols at a time. Switch to **Full graph** to see connections across the repository.
+- **Review** compares two Git branches, tags, or commit SHAs and traces potential dependents from changed Python symbols. Open the Waypoint sample to try the bundled comparison, or compare a public GitHub project or the root of a local Git repository. Comparing another pair replaces the previous review. The review covers indexed source and does not run tests.
 - **Search code** finds files and symbols by name or path. Press `/` to open the search field.
 - **Dependencies** traverses outgoing dependencies or incoming potential dependents from the current node. Set the depth to explore beyond direct relationships.
 - **Call paths** follows statically inferred calls. Select `POST /routes` in the sample to trace from the endpoint into the planner.
