@@ -1,18 +1,22 @@
+<p><img src="docs/assets/portfolio-mark.svg" width="64" alt=""></p>
+
 # Repovision
 
 **See your entire codebase.**
 
 Repovision is a local, read-only workspace for understanding repositories. It indexes source files across common languages and resolves Python symbols and dependencies. It builds a graph from source and uses that graph for search, call-flow exploration, and potential change-impact analysis.
 
-[Project showcase](https://pranav-teja-aluvala.github.io/Repovision/) · [Download v0.3.0](https://github.com/Pranav-Teja-Aluvala/Repovision/releases/tag/v0.3.0)
+<a href="https://pranav-teja-aluvala.github.io/Repovision/"><img src="docs/assets/open-showcase.svg" width="178" alt="Explore showcase"></a> <a href="https://github.com/Pranav-Teja-Aluvala/Repovision/releases/tag/v0.3.0"><img src="docs/assets/get-release.svg" width="178" alt="Download v0.3.0"></a>
 
 ## Screenshots
 
-![Repository import screen](docs/assets/welcome.png)
+![Repovision homepage with the updated mark and repository import options](docs/assets/local-preview.jpg)
+
+[Earlier workspace screenshot](docs/assets/portfolio-preview.jpg)
 
 | Repository overview | Code map |
 | --- | --- |
-| ![Drop repository overview](docs/assets/overview.png) | ![Repovision file tree and inspector](docs/assets/code-map.png) |
+| ![Repository overview and entry points](docs/assets/portfolio-overview.jpg) | ![Repovision code map and file explorer](docs/assets/portfolio-map.jpg) |
 
 ## How it works
 
@@ -99,3 +103,58 @@ Pop-Location
 
 See [architecture and scope](docs/architecture.md) for graph semantics, indexing limits, and the phased roadmap.
 While Repovision is running, the [local API reference](http://127.0.0.1:8765/docs) lists the routes and links to the OpenAPI schema.
+
+## Build notes
+
+**Stack:** React 19, TypeScript, Vite, D3, Python, FastAPI and NetworkX.
+
+### Opening a repository
+
+I built Repovision to help me get oriented in a codebase. It opens a local folder, a public GitHub ref, or the bundled Waypoint example, then loads a size-limited snapshot into memory. The overview pulls its description and setup instructions from the README when available, with manifest metadata as a fallback for the description.
+
+```mermaid
+flowchart TD
+  A["Public GitHub ref"] --> C["Bounded source snapshot"]
+  B["Local folder"] --> C
+  C --> D["File inventory and Python AST"]
+  D --> F["NetworkX evidence graph"]
+  F --> G["FastAPI query endpoints"]
+  G --> I["React explorer and D3 code map"]
+  G --> J["Overview and interview prep"]
+```
+
+The shared evidence graph supplies both the code map and source-linked explanations.
+
+### Finding the connections
+
+I walk Python syntax trees to find definitions, imports, calls, and supported route decorators. FastAPI serves that shared NetworkX graph to the React workspace, where I use D3 for the code map. Non-Python files are still browsable, and dynamic calls can leave gaps in the Python graph.
+
+```mermaid
+flowchart TD
+  A["Indexed Python file"] --> B["AST analysis"]
+  B --> C["Classes, functions and methods"]
+  B --> D["Imports and call expressions"]
+  C --> E["Known modules and lexical bindings"]
+  D --> E
+  E --> F{"Reference resolves?"}
+  F -->|Yes| G["Graph relationship"]
+  F -->|No| H["Unresolved reference in inspector"]
+```
+
+Static analysis adds resolvable relationships and keeps unresolved references visible.
+
+### Answering with a source line
+
+In local Q&A, MiniLM ranks relevant passages and TinyRoBERTa tries to pull an answer from them. When it finds evidence, I show the source file and line so you can check it yourself. If the evidence falls short, Repovision says so.
+
+```mermaid
+flowchart TD
+  A["Question and active index"] --> B["Candidate source passages"]
+  B --> C["MiniLM ranks passages"]
+  C --> D["TinyRoBERTa extracts a span"]
+  D --> E{"Supported passage?"}
+  E -->|Yes| F["Answer and source file line"]
+  E -->|No| G["No supported passage"]
+```
+
+The local pipeline returns a supported source span and its line number, or reports insufficient evidence.

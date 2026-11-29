@@ -1,7 +1,8 @@
 import '@fontsource-variable/inter/wght.css'
+import brandMark from './assets/repovision-mark.svg?no-inline'
 import { useEffect, useMemo, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BookOpen, Boxes, ChevronDown, CircleAlert, FileText, Flame, FolderOpen, GitBranch, GraduationCap, Layers3, LoaderCircle, MessageCircle, Network, PanelLeft, PanelRight, Route, Search, SlidersHorizontal, Waypoints } from 'lucide-react'
+import { BookOpen, ChevronDown, CircleAlert, FileText, Flame, FolderOpen, GitBranch, GraduationCap, Layers3, LoaderCircle, MessageCircle, Network, PanelLeft, PanelRight, Route, Search, SlidersHorizontal, Waypoints } from 'lucide-react'
 import { Graph } from './Graph'
 import { Review } from './Review'
 import { Tour } from './Tour'
@@ -297,7 +298,7 @@ function App() {
 
   return <div className={'app-shell ' + (data ? 'section-' + section : 'unopened')}>
     <header className="topbar">
-      <button className="brand" onClick={() => data ? navigate('overview') : document.getElementById('welcome-url')?.focus()} aria-label="Repovision overview"><span className="brand-mark"><Boxes size={21} strokeWidth={1.75}/></span><span className="brand-copy"><strong>Repovision</strong><small>See your entire codebase.</small></span></button>
+      <button className="brand" onClick={() => data ? navigate('overview') : document.getElementById('welcome-url')?.focus()} aria-label="Repovision overview"><img className="brand-mark" src={brandMark} alt="" width={35} height={35}/><span className="brand-copy"><strong>Repovision</strong><small>See your entire codebase.</small></span></button>
       {data && <nav className="main-nav" aria-label="Main navigation">
         {(Object.keys(sections) as Section[]).map(item => {
           const Icon = sections[item].icon
