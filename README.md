@@ -1,4 +1,4 @@
-<p><img src="docs/assets/portfolio-mark.svg" width="64" alt=""></p>
+<p><img src="docs/assets/portfolio-mark.svg" width="76" alt="Repovision logo"></p>
 
 # Repovision
 
@@ -12,11 +12,9 @@ Repovision is a local, read-only workspace for understanding repositories. It in
 
 ![Repovision homepage with the updated mark and repository import options](docs/assets/local-preview.jpg)
 
-[Earlier workspace screenshot](docs/assets/portfolio-preview.jpg)
-
-| Repository overview | Code map |
+| Architecture Tour | Interview Rehearsal |
 | --- | --- |
-| ![Repository overview and entry points](docs/assets/portfolio-overview.jpg) | ![Repovision code map and file explorer](docs/assets/portfolio-map.jpg) |
+| ![Architecture Tour tracing the Waypoint route handler with the source open](docs/assets/architecture-tour.webp) | ![Interview Rehearsal showing talking points and their source citation](docs/assets/interview-rehearsal.webp) |
 
 ## How it works
 
