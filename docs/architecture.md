@@ -1,19 +1,65 @@
-# Architecture and scope
+# Repovision architecture
 
-## Data flow
+[Back to the README](../README.md)
+
+**Stack** · React, TypeScript, Vite, D3, Python, FastAPI, NetworkX.
+
+## Build notes
+
+### Opening a repository
+
+I built Repovision to help me get oriented in a codebase. It opens a local folder, a public GitHub ref, or the bundled Waypoint example, then loads a size-limited snapshot into memory. The overview pulls its description and setup instructions from the README when available, with manifest metadata as a fallback for the description.
 
 ```mermaid
-flowchart LR
-  A[Local folder or public GitHub ref] --> B[Bounded source snapshot]
-  B --> C[Python AST inventory]
-  C --> D[NetworkX evidence graph]
-  D --> E[FastAPI query endpoints]
-  E --> F[React and D3 workspace]
-  D --> G[Bounded evidence selection]
-  G --> H[Hugging Face models, Gemini, OpenAI, or ChatGPT prompt]
-  D --> I[Read-only LangGraph tools]
-  I --> J[Local Ollama]
+flowchart TD
+  A["Public GitHub ref"] --> C["Bounded source snapshot"]
+  B["Local folder"] --> C
+  C --> D["File inventory and Python AST"]
+  D --> F["NetworkX evidence graph"]
+  F --> G["FastAPI query endpoints"]
+  G --> I["React explorer and D3 code map"]
+  G --> J["Overview and interview prep"]
 ```
+
+### Finding the connections
+
+I walk Python syntax trees to find definitions, imports, calls, and supported route decorators. FastAPI serves that shared NetworkX graph to the React workspace, where I use D3 for the code map. Non-Python files are still browsable, and dynamic calls can leave gaps in the Python graph.
+
+```mermaid
+flowchart TD
+  A["Indexed Python file"] --> B["AST analysis"]
+  B --> C["Classes, functions and methods"]
+  B --> D["Imports and call expressions"]
+  C --> E["Known modules and lexical bindings"]
+  D --> E
+  E --> F{"Reference resolves?"}
+  F -->|Yes| G["Graph relationship"]
+  F -->|No| H["Unresolved reference in inspector"]
+```
+
+### Reviewing a change
+
+I wanted to know where to look after a change. Review compares two Git revisions and lets me trace potential dependents from a changed Python symbol. Focus keeps the relevant paths in view, and the evidence links take me to the source. In the bundled Waypoint example, I can trace a planner change back to POST /routes. Those paths are leads for review. Test results are a separate check.
+
+### Walking the code and rehearsing an answer
+
+Tour walks inferred Python calls from an entry point and shows the source at each stop. Interview rehearsal gives me one question at a time. I can draft an answer, reveal the talking points, check the cited lines, and try the follow-up. Review can also start a rehearsal about the change I’m looking at.
+
+### Answering with a source line
+
+In local Q&A, MiniLM ranks relevant passages and TinyRoBERTa tries to pull an answer from them. When it finds evidence, I show the source file and line so you can check it yourself. If the evidence falls short, Repovision says so.
+
+```mermaid
+flowchart TD
+  A["Question and active index"] --> B["Candidate source passages"]
+  B --> C["MiniLM ranks passages"]
+  C --> D["TinyRoBERTa extracts a span"]
+  D --> E{"Supported passage?"}
+  E -->|Yes| F["Answer and source file line"]
+  E -->|No| G["No supported passage"]
+```
+
+## Index and application
 
 The indexer reads files as data. The overview excerpts project descriptions and setup commands from the selected README, with a manifest description as a fallback. GitHub README links use the archived commit when available, and the raw response is accepted only if it matches the snapshot. Interview practice combines that documentation with graph facts and source locations. Language detection and source previews cover common text formats, with AST relationships currently available for Python. GitHub imports read a bounded archive directly from GitHub’s codeload service and keep eligible files in memory. The graph and source snapshot share a lifecycle, so SQL storage and a graph database are unnecessary at this scale.
 
@@ -52,4 +98,79 @@ The Dependencies and Call paths views show navigable paths. Unresolved reference
 
 ## Further phases
 
-Possible extensions include Git architecture comparisons, persistent incremental indexes, more language adapters, and evaluation against benchmark repositories. The automated suite uses a simulated Ollama endpoint for tool dispatch and citation validation.
+Possible extensions include persistent incremental indexes, more language adapters, and evaluation against benchmark repositories. The automated suite uses a simulated Ollama endpoint for tool dispatch and citation validation.
+
+## Run locally
+
+Requires Python 3.11 or newer and Node.js 22.12 or newer.
+
+```powershell
+# Run from the Repovision project folder.
+.\start.ps1
+```
+
+Open [the local workspace](http://127.0.0.1:8765/). Paste a public GitHub URL, open a local folder, or choose **Try the Waypoint sample**. GitHub imports accept an optional branch, tag, or commit.
+
+Run `.\start.ps1 -Setup` to refresh dependencies and rebuild after source changes. The launcher serves the API and built frontend from one loopback address.
+
+## Explore
+
+- **Overview** extracts the project description and documented setup commands. For GitHub imports, **Raw README** opens the source at the indexed commit when available.
+- **Interview prep** provides practice questions with source-backed talking points. **Copy practice notes** includes the source paths and line numbers.
+- In the **Code map**, select **Structure**, **Dependencies**, **Call paths**, or **Complexity**.
+- **Structure** opens one level of files and symbols at a time. Switch to **Full graph** to see connections across the repository.
+- **Review** compares two Git branches, tags, or commit SHAs and traces potential dependents from changed Python symbols. Open the Waypoint sample to try the bundled comparison, or compare a public GitHub project or the root of a local Git repository. Comparing another pair replaces the previous review. The review covers indexed source and does not run tests.
+- **Tour** walks through inferred calls from an indexed entry point, with a focused path and source preview at each stop.
+- **Interview rehearsal** presents one prompt at a time. Draft an answer, reveal the talking points and sources, then practice the follow-up. Review can start a rehearsal with a prompt about the selected change.
+- **Search code** finds files and symbols by name or path. Press `/` to open the search field.
+- **Dependencies** traverses outgoing dependencies or incoming potential dependents from the current node. Set the depth to explore beyond direct relationships.
+- **Call paths** follows statically inferred calls. Select `POST /routes` in the sample to trace from the endpoint into the planner.
+- **Complexity** compares Python functions by AST branch complexity or indexed relationship count.
+- **Ask a question** lets you use offline Hugging Face models, generate a source-linked brief through Gemini or OpenAI, exchange a prepared prompt and reply with ChatGPT, or investigate a question with Ollama.
+
+## Choose an AI source
+
+Prepared questions open source-backed answers immediately. For custom generation, the app looks up relevant symbols, follows nearby code connections, and checks the response citations against its source excerpts.
+
+- **Hugging Face.** Select Hugging Face and download the pretrained CPU models (about 109 MB) when prompted. [MiniLM](https://huggingface.co/Xenova/all-MiniLM-L6-v2) ranks source passages and [TinyRoBERTa](https://huggingface.co/onnx-community/tinyroberta-squad2-ONNX) extracts a cited answer. The models work offline after download and use the existing index.
+- **Gemini.** Select Gemini under **Ask a question** and add a Google AI Studio key, or set GEMINI_API_KEY on the server. Gemini 3.1 Flash-Lite is the default. Free-tier availability and quota depend on your Google project. Set REPOVISION_GEMINI_MODEL to change the model.
+- **OpenAI API.** Add a key under **Ask a question** or set the server environment variable OPENAI_API_KEY. **Generate brief and answers** sends selected README and source excerpts to OpenAI. The API account is billed separately. Set REPOVISION_OPENAI_MODEL on the server to change the default model.
+- **ChatGPT app.** Prepare and review a prompt, paste it into ChatGPT, and paste the JSON reply back into Repovision. The app checks that the reply matches the repository and cites the source IDs in the prompt.
+- **Ollama.** Use a local model for individual repository questions.
+
+## Enable local AI
+
+Install and start [Ollama for Windows](https://docs.ollama.com/windows), then run:
+
+```powershell
+ollama pull qwen3:4b
+```
+
+In Repovision, open **Ask a question** and select **Check again** if needed. To use another local tool-capable model, set `$env:REPOVISION_MODEL` before launching Repovision. The app uses the Ollama service at `127.0.0.1:11434`.
+
+## Export a graph from the terminal
+
+```powershell
+Set-Location backend
+& ..\.venv\Scripts\python.exe -m repovision index ..\examples\waypoint --output waypoint-graph.json
+& ..\.venv\Scripts\python.exe -m repovision index https://github.com/pallets/itsdangerous --ref 2.2.0 --output itsdangerous-graph.json
+```
+
+## Verify
+
+```powershell
+# Run from the Repovision project folder.
+& .\.venv\Scripts\python.exe -m pip install -r backend\requirements-dev.txt
+Push-Location backend
+& ..\.venv\Scripts\python.exe -m pytest -q
+Pop-Location
+Push-Location frontend
+npm run build
+Pop-Location
+```
+
+## Screens from Waypoint
+
+| Architecture Tour | Interview Rehearsal |
+| --- | --- |
+| ![A Waypoint route in Architecture Tour](assets/architecture-tour.webp) | ![A source-linked practice question](assets/interview-rehearsal.webp) |
