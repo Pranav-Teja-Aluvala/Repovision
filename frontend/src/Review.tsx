@@ -9,7 +9,7 @@ type Change = { path: string; status: string; line: number; file: Target; symbol
 type Comparison = Record<Side, Repository> & { changes: Change[] }
 const includes = new Set(Object.keys(kinds) as Node['kind'][])
 
-export function Review({ repo }: { repo: Repository }) {
+export function Review({ repo, rehearse }: { repo: Repository; rehearse: (name: string, revision: string, dependents: number) => void }) {
   const sample = repo.id === 'sample'
   const [base, setBase] = useState('')
   const [head, setHead] = useState(repo.repository.ref === 'working tree' ? 'HEAD' : repo.repository.ref)
@@ -87,6 +87,7 @@ export function Review({ repo }: { repo: Repository }) {
         <section className="review-impact" aria-label="Potential change impact">
           <div className="review-toolbar"><div><h2>{target.node.qualified}</h2><p>{graph.repository.ref} · Static analysis</p></div><button className="button secondary" aria-pressed={focus} onClick={() => setFocus(!focus)}><ScanLine size={16}/> Focus</button></div>
           {detailError ? <p role="alert" className="error-text">{detailError} <button className="text-button" onClick={() => { setDetailError(''); setAttempt(value => value + 1) }}>Retry</button></p> : reach ? <>
+            <button className="button secondary" onClick={() => rehearse(target.node.qualified, graph.repository.ref, reach.matches.length)}>Rehearse this change</button>
             <p>{reach.matches.length} potential {reach.matches.length === 1 ? 'dependent' : 'dependents'}. Follow the arrows to see what to check.</p>
             <div className="review-graph"><Graph key={graph.id} data={graph} selection={target.node.id} onSelect={id => {
               const node = graph.nodes.find(item => item.id === id)

@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { BookOpen, Boxes, ChevronDown, CircleAlert, FileText, Flame, FolderOpen, GitBranch, GraduationCap, Layers3, LoaderCircle, MessageCircle, Network, PanelLeft, PanelRight, Route, Search, SlidersHorizontal, Waypoints } from 'lucide-react'
 import { Graph } from './Graph'
 import { Review } from './Review'
+import { Tour } from './Tour'
 import { StructureMap } from './StructureMap'
 import { Explorer } from './Explorer'
 import { Inspector } from './Inspector'
@@ -27,6 +28,7 @@ const sections = {
   overview: { name: 'Overview', icon: BookOpen },
   map: { name: 'Code map', icon: Network },
   review: { name: 'Review', icon: GitBranch },
+  tour: { name: 'Tour', icon: Route },
   interview: { name: 'Interview prep', icon: GraduationCap },
   ask: { name: 'Ask a question', icon: MessageCircle },
 }
@@ -58,6 +60,7 @@ function initialSelection(data: Repository) {
 
 function App() {
   const [data, setData] = useState<Repository>()
+  const [reviewPractice, setReviewPractice] = useState<{ repoId: string; name: string; revision: string; dependents: number }>()
   const [restoreId, setRestoreId] = useState(readSavedRepo)
   const [retryRestore, setRetryRestore] = useState(false)
   const [expiredRepo, setExpiredRepo] = useState<Repository['repository']>()
@@ -310,10 +313,15 @@ function App() {
         recovery={expiredRepo ? { label: 'Reopen repository', run: reopenExpired }
           : retryRestore ? { label: 'Retry reopening', run: () => setRestoreId(readSavedRepo()) } : undefined}/>) : section === 'overview' ? (
       <Overview repo={data} briefing={briefing} generated={generated} openAI={() => navigate('ask')} error={briefingError} openSource={openCitation} openGraph={() => navigate('map')} openInterview={() => navigate('interview')}/>
+    ) : section === 'tour' ? (
+      <Tour key={data.id} repo={data} briefing={briefing}/>
     ) : section === 'review' ? (
-      <Review key={data.id} repo={data}/>
+      <Review key={data.id} repo={data} rehearse={(name, revision, dependents) => {
+        setReviewPractice({ repoId: data.id, name, revision, dependents })
+        navigate('interview')
+      }}/>
     ) : section === 'interview' ? (
-      <Interview key={data.id} repo={data} briefing={briefing} generated={generated} openAI={() => navigate('ask')} error={briefingError} openSource={openCitation} openGraph={() => navigate('map')} openOverview={() => navigate('overview')}/>
+      <Interview key={data.id} repo={data} reviewPractice={reviewPractice?.repoId === data.id ? reviewPractice : undefined} clearReviewPractice={() => setReviewPractice(undefined)} briefing={briefing} generated={generated} openAI={() => navigate('ask')} error={briefingError} openSource={openCitation} openGraph={() => navigate('map')} openOverview={() => navigate('overview')}/>
     ) : section === 'ask' ? (
       <AIWorkspace key={data.id} repo={data} selected={selected} briefing={briefing} generated={generated}
         providerKeys={providerKeys} setProviderKey={(provider, key) => setProviderKeys(current => ({ ...current, [provider]: key }))} onBrief={value => setGeneratedByRepo(current => ({ ...current, [data.id]: value }))}

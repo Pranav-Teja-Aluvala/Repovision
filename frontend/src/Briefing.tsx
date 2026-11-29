@@ -1,3 +1,4 @@
+import { Rehearsal } from './Rehearsal'
 import { useState, type ReactNode } from 'react'
 import { ArrowDownRight, ArrowRight, ArrowUpRight, BookOpen, Boxes, Braces, ChevronRight, CircleAlert, Code2, FileCode2, GitBranch, Github, GraduationCap, Network, Sparkles, Terminal } from 'lucide-react'
 import { api, type AIBrief, type Briefing, type Evidence, type Repository } from './model'
@@ -94,7 +95,17 @@ export function Overview({ repo, briefing, error, generated, openAI, openSource,
   </main>
 }
 
-export function Interview({ repo, briefing, error, generated, openAI, openSource, openGraph, openOverview }: Shared & { openGraph: () => void; openOverview: () => void }) {
+export function Interview({ repo, briefing, error, generated, openAI, openSource, openGraph, openOverview, reviewPractice, clearReviewPractice }: Shared & {
+  openGraph: () => void; openOverview: () => void;
+  reviewPractice?: { name: string; revision: string; dependents: number }; clearReviewPractice: () => void
+}) {
+  const [rehearse, setRehearse] = useState(Boolean(reviewPractice))
+  const changeQuestion = reviewPractice ? {
+    question: 'Walk me through the change to ' + reviewPractice.name + '. What could it affect, and how would you test it?',
+    answer: 'The comparison found ' + reviewPractice.dependents + ' potential dependents in ' + reviewPractice.revision + '. Explain one observed behavior change, name a caller or entry point to check, and describe a regression test with its expected result.',
+    followup: 'How would you check a call path that static analysis could not resolve?',
+    sources: [],
+  } : undefined
   const [copy, setCopy] = useState('')
   const [expanded, setExpanded] = useState<Set<number>>(() => new Set([0]))
   const generatedQuestions = generated?.questions ?? []
@@ -121,13 +132,17 @@ export function Interview({ repo, briefing, error, generated, openAI, openSource
         <h1 id="interview-title">Interview prep</h1>
         <p>Practice explaining {repo.repository.name} with answers you can check against the repository.</p>
         <div className="hero-actions">
-          <button className="button primary" disabled={!questions.length} onClick={copyNotes}>{copy === 'Copied' ? 'Notes copied' : 'Copy practice notes'}</button>
+          {!rehearse && <button className="button primary" disabled={!questions.length} onClick={() => setRehearse(true)}>Start rehearsal</button>}
+          <button className="button secondary" disabled={!questions.length} onClick={copyNotes}>{copy === 'Copied' ? 'Notes copied' : 'Copy practice notes'}</button>
           <button className="button secondary" onClick={openAI}><Sparkles size={17}/> Generate with AI</button>
           <button className="inline-link" onClick={openOverview}><BookOpen size={17}/> Repository overview</button>
           <span role="status" className="brief-muted">{copy === 'Clipboard unavailable' ? 'Could not copy. You can select the notes below.' : ''}</span>
         </div>
       </div>
-      {!briefing ? <Status error={error}/> : <>
+{rehearse ? <Rehearsal questions={questions} repoId={repo.id} initialQuestion={changeQuestion} close={() => {
+        setRehearse(false)
+        clearReviewPractice()
+      }}/> : !briefing ? <Status error={error}/> : <>
         <Section title="Practice questions" className="question-section" action={generatedQuestions.length > 0 ? <span className="brief-footnote">Includes answers from {generated?.model}</span> : undefined}>
           {questions.length ? <div className="question-list">{questions.map((item, index) => {
             const open = expanded.has(index)
