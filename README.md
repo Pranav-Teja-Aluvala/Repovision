@@ -1,3 +1,5 @@
+<p><img src="docs/assets/portfolio-mark.svg" width="64" alt=""></p>
+
 # Repovision
 
 **See your entire codebase.**
@@ -8,11 +10,11 @@ Repovision is a local, read-only workspace for understanding repositories. It in
 
 ## Screenshots
 
-![Repository import screen](docs/assets/welcome.png)
+![Repovision homepage and repository import options](docs/assets/portfolio-preview.jpg)
 
 | Repository overview | Code map |
 | --- | --- |
-| ![Drop repository overview](docs/assets/overview.png) | ![Repovision file tree and inspector](docs/assets/code-map.png) |
+| ![Repository overview and entry points](docs/assets/portfolio-overview.jpg) | ![Repovision code map and file explorer](docs/assets/portfolio-map.jpg) |
 
 ## How it works
 
