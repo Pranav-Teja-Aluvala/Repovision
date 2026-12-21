@@ -1,8 +1,20 @@
 <p align="center"><img src="frontend/src/assets/repovision-mark.svg" width="64" alt="Repovision logo"></p>
 <h1 align="center">Repovision</h1>
-<p align="center">Open a repository, trace its Python code, review a Git change, or practice explaining it with links to the source.</p>
+<p align="center">Trace a Python call across files, read the source line by line, and see what a GitHub commit could affect.</p>
 <p align="center">
   <a href="https://pranav-teja-aluvala.github.io/Repovision/"><img src="docs/buttons/open.svg" width="149" height="38" alt="View showcase"></a>
   <a href="https://github.com/Pranav-Teja-Aluvala/Repovision/releases/tag/v0.3.0"><img src="docs/buttons/download.svg" width="141" height="38" alt="View release"></a>
   <a href="docs/architecture.md"><img src="docs/buttons/architecture.svg" width="181" height="38" alt="View architecture"></a>
 </p>
+
+![Repovision in Light mode with Waypoint files connected in Orbit](docs/assets/repovision.jpg)
+
+### Try it locally
+
+From this checkout on Windows with Python 3.11+ and Node.js 22.12+, run `.\start.ps1 -Setup` in PowerShell. Open [Repovision](http://127.0.0.1:8765/) and choose **Read line by line**. Follow `find_stop` into the next file, then go back to the call. The sample runs offline after setup.
+
+To explore a public GitHub project, enter `owner/repo`. Choose **Revision** to pin a branch, tag, or commit. Pick a commit in **Overview** to review its changes, or open **History** on an indexed file.
+
+[GitHub API integration](docs/architecture.md#github-activity) · [Source reader](docs/architecture.md#reading-a-line) · [Support](.github/SUPPORT.md)
+
+The new explorer is available from source. The release link above points to v0.3.0.
