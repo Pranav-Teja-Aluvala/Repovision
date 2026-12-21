@@ -54,6 +54,20 @@ def test_empty_documentation_does_not_invent_purpose():
     assert all("problem does this project solve" not in row["question"] for row in result["questions"])
 
 
+def test_centered_html_intro_ignores_image_badges():
+    text = (
+        '<p align="center"><img src="logo.svg" alt="A long project logo description."></p>\n'
+        '<h1 align="center">Demo</h1>\n'
+        '<p align="center">Explore a <b>public repository</b> with an interactive file map.</p>\n'
+    )
+    result = build_briefing(CodeGraph(Snapshot("demo", "/demo", "HEAD", {"README.md": text})))
+    assert result["intro"] == [{
+        "text": "Explore a public repository with an interactive file map.",
+        "source": {"path": "README.md", "line": 3, "node": None},
+    }]
+    assert any("problem does this project solve" in row["question"] for row in result["questions"])
+
+
 def test_sample_briefing_comes_from_readme_and_route_source():
     with TestClient(app, base_url="http://127.0.0.1:8765") as client:
         result = client.get("/api/repositories/sample/briefing")

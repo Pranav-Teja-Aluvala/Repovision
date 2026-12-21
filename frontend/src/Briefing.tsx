@@ -1,7 +1,9 @@
 import { Rehearsal } from './Rehearsal'
+import { GitHubActivity, type ReviewCommit } from './GitHubActivity'
+import { Orbit } from './Orbit'
 import { useState, type ReactNode } from 'react'
 import { ArrowDownRight, ArrowRight, ArrowUpRight, BookOpen, Boxes, Braces, ChevronRight, CircleAlert, Code2, FileCode2, GitBranch, Github, GraduationCap, Network, Sparkles, Terminal } from 'lucide-react'
-import { api, type AIBrief, type Briefing, type Evidence, type Repository } from './model'
+import { api, type AIBrief, type Briefing, type Evidence, type Node, type Repository } from './model'
 
 type Shared = {
   repo: Repository
@@ -32,9 +34,11 @@ function distinctPaths(items: Evidence[]) {
   return [...new Map(items.map(item => [item.path + ':' + item.line, item])).values()]
 }
 
-export function Overview({ repo, briefing, error, generated, openAI, openSource, openGraph, openInterview }: Shared & { openGraph: () => void; openInterview: () => void }) {
+export function Overview({ repo, briefing, error, generated, openAI, openSource, openGraph, openInterview, review, inspect }: Shared & {
+  openGraph: () => void; openInterview: () => void; review: ReviewCommit; inspect: (file: Node) => void
+}) {
   const github = repo.repository.origin.startsWith('https://github.com/')
-  const displayName = github ? repo.repository.origin.slice('https://github.com/'.length) : repo.repository.name
+  const owner = github ? repo.repository.origin.split('/')[3] : ''
   const languages = Object.keys(briefing?.languages ?? {})
   const topics = { purpose: 'Project purpose', workflow: 'How it works', tradeoffs: 'Engineering choices' } as const
   return <main className="reading-view" aria-labelledby="overview-title">
@@ -44,14 +48,17 @@ export function Overview({ repo, briefing, error, generated, openAI, openSource,
           <div className="repo-emblem"><Boxes size={30} strokeWidth={1.65} aria-hidden="true"/></div>
           <div className="repo-meta">{github ? <Github size={16}/> : <BookOpen size={16}/>} {repo.id === 'sample' ? 'Sample repository' : github ? 'GitHub repository' : 'Local repository'} <span className="repo-meta-divider"/> <GitBranch size={15}/> <span>{repo.repository.ref}</span></div>
         </div>
-        <h1 id="overview-title">{displayName}</h1>
+        <h1 id="overview-title">{owner && <span className="repo-owner">{owner} /</span>}{repo.repository.name}</h1>
+        <p className="repo-numbers">{repo.stats.files.toLocaleString()} files <span>·</span> {repo.stats.lines.toLocaleString()} lines <span>·</span> {repo.stats.relationships.toLocaleString()} connections</p>
         <div className="hero-actions">
           <button className="button primary" onClick={openGraph}>Explore code <ArrowRight size={17}/></button>
           <button className="button secondary" onClick={openInterview}><GraduationCap size={18}/> Practice interview</button>
           {!generated?.paragraphs.length && <button className="button secondary" onClick={openAI}><Sparkles size={17}/> Generate AI brief</button>}
           {github && <a className="inline-link" href={repo.repository.origin} target="_blank" rel="noreferrer">View on GitHub <ArrowUpRight size={15}/></a>}
         </div>
+        <Orbit repo={repo} variant="overview" select={inspect}/>
       </div>
+      {github && <GitHubActivity repo={repo} review={review}/>}
       {generated && generated.paragraphs.length > 0 && <Section title="AI briefing" className="ai-brief-block"
         action={<span className="brief-footnote">Generated with {generated.model}</span>}>
         <div className="ai-paragraphs">{Object.entries(topics).flatMap(([topic, label]) => {

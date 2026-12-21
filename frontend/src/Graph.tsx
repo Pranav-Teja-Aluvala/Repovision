@@ -42,6 +42,31 @@ function makeLayout(data: Repository) {
   return nodes
 }
 
+// A focused neighborhood is a shortest-path tree. Place each parent above
+// its children and reserve a separate column for each leaf.
+function pathLayout(data: Repository, reach: Neighborhood, horizontal: boolean) {
+  const root = data.nodes.find(node => node.id === reach.root)
+  if (!root) return []
+  const children = new Map<string, Node[]>()
+  const targets = new Map(reach.matches.map(match => [match.path.at(-1), match.node.id]))
+  for (const match of reach.matches) {
+    const parent = targets.get(match.path.at(-2)) ?? root.id
+    const branch = children.get(parent) ?? []
+    branch.push(match.node)
+    children.set(parent, branch)
+  }
+  const points: Point[] = []
+  let column = 0
+  function place(node: Node, depth: number): number {
+    const xs = children.get(node.id)?.map(child => place(child, depth + 1))
+    const x = xs ? (xs[0] + xs[xs.length - 1]) / 2 : column++ * 246
+    points.push({ ...node, radius: 9, x: horizontal ? depth * 282 : x, y: horizontal ? x / 3 : depth * 140 })
+    return x
+  }
+  place(root, 0)
+  return points
+}
+
 function rankNodes(nodes: Node[]) {
   const level = (node: Node) => {
     if (node.kind === 'repository') return 0
@@ -121,7 +146,12 @@ export function Graph({ data, selection, onSelect, visible, relations, zoomTo, r
   const [scale, setScale] = useState(1)
   const [hover, setHover] = useState('')
   const [positions, setPositions] = useState<Record<string, { x: number; y: number }>>({})
-  const layout = useMemo(() => makeLayout(data), [data])
+  const diagram = focus && reach && reach.matches.length <= 18 ? reach : undefined
+  const horizontal = Boolean(diagram && diagram.matches.length > 5)
+  const layout = useMemo(() => diagram ? pathLayout(data, diagram, horizontal) : makeLayout(data), [data, diagram, horizontal])
+  const [size, setSize] = useState({ width, height })
+  const viewWidth = diagram ? size.width : width
+  const viewHeight = diagram ? size.height : height
   const reachable = useMemo(() => new Set(reach ? [reach.root, ...reach.matches.map(item => item.node.id)] : []), [reach])
   const pathTargets = useMemo(() => {
     const targets = new Map<string, string>()
@@ -151,6 +181,11 @@ export function Graph({ data, selection, onSelect, visible, relations, zoomTo, r
   useEffect(() => {
     const element = svg.current
     if (!element) return
+    const resize = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect
+      if (width && height) setSize({ width, height })
+    })
+    resize.observe(element)
     const controller = zoom<SVGSVGElement, unknown>()
       .scaleExtent([.15, 7])
       .extent([[0, 0], [width, height]])
@@ -160,7 +195,7 @@ export function Graph({ data, selection, onSelect, visible, relations, zoomTo, r
       })
     behavior.current = controller
     select<SVGSVGElement, unknown>(element).call(controller).on('dblclick.zoom', null)
-    return () => { select(element).on('.zoom', null) }
+    return () => { resize.disconnect(); select(element).on('.zoom', null) }
   }, [])
 
   useEffect(() => {
@@ -186,14 +221,22 @@ export function Graph({ data, selection, onSelect, visible, relations, zoomTo, r
     const xmax = Math.max(...coordinates.map(point => point.x))
     const ymin = Math.min(...coordinates.map(point => point.y))
     const ymax = Math.max(...coordinates.map(point => point.y))
-    const k = Math.min(1.62, (width - 165) / Math.max(1, xmax - xmin), (height - 145) / Math.max(1, ymax - ymin))
-    select<SVGSVGElement, unknown>(svg.current).call(behavior.current.transform, zoomIdentity.translate(width / 2, height / 2).scale(k).translate(-(xmin + xmax) / 2, -(ymin + ymax) / 2))
+    const k = diagram
+      ? Math.min(1.12, (viewWidth - 34) / (xmax - xmin + 215), (viewHeight - 76) / (ymax - ymin + 78))
+      : Math.min(1.62, (width - 165) / Math.max(1, xmax - xmin), (height - 145) / Math.max(1, ymax - ymin))
+    const transform = zoomIdentity.translate(viewWidth / 2, viewHeight / 2 - (diagram ? 17 : 0))
+      .scale(Math.max(.15, k)).translate(-(xmin + xmax) / 2, -(ymin + ymax) / 2)
+    select<SVGSVGElement, unknown>(svg.current).call(behavior.current.transform, transform)
   }
 
-  useEffect(() => { fit() }, [layout, focus, reach?.root, reach?.matches.length])
+  useEffect(() => {
+    behavior.current?.extent([[0, 0], [viewWidth, viewHeight]])
+    fit()
+  }, [layout, focus, reach?.root, reach?.matches.length, viewWidth, viewHeight])
+  useEffect(() => { setPositions({}) }, [diagram])
   useEffect(() => {
     const point = pointsById.get(selection)
-    if (zoomTo === 0 || !point || !behavior.current || !svg.current) return
+    if (diagram || zoomTo === 0 || !point || !behavior.current || !svg.current) return
     const { x, y } = pointAt(point)
     const k = Math.max(scale, 1.35)
     select<SVGSVGElement, unknown>(svg.current).call(behavior.current.transform, zoomIdentity.translate(width / 2, height / 2).scale(k).translate(-x, -y))
@@ -204,12 +247,12 @@ export function Graph({ data, selection, onSelect, visible, relations, zoomTo, r
   }
 
   return <div className="graph-view">
-    <svg ref={svg} className="graph-svg" viewBox={'0 0 ' + width + ' ' + height} aria-label="Interactive repository graph">
+    <svg ref={svg} className="graph-svg" viewBox={'0 0 ' + viewWidth + ' ' + viewHeight} aria-label="Interactive repository graph">
       <defs>
-        <marker id="trace-arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#1766d2" /></marker>
-        <pattern id="dot-grid" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".85" fill="#c6d1e2" opacity=".66" /></pattern>
+        <marker id="trace-arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="var(--accent)" /></marker>
+        <pattern id="dot-grid" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".85" fill="#837cae" opacity=".66" /></pattern>
       </defs>
-      <rect width={width} height={height} fill="url(#dot-grid)" opacity=".52" />
+      <rect width={viewWidth} height={viewHeight} fill="url(#dot-grid)" opacity=".52" />
       <g ref={layer}>
         {links.map(edge => {
           const pathTarget = pathTargets.get(edge.id)
@@ -226,8 +269,16 @@ export function Graph({ data, selection, onSelect, visible, relations, zoomTo, r
           const remaining = Math.max(1, Math.hypot(b.x - bend, b.y - midY))
           const endX = b.x - gap * (b.x - bend) / remaining
           const endY = b.y - gap * (b.y - midY) / remaining
-          const d = 'M ' + a.x + ' ' + a.y + ' Q ' + bend + ' ' + midY + ' ' + endX + ' ' + endY
-          return <path key={edge.id} d={d} fill="none" markerEnd={highlighted ? 'url(#trace-arrow)' : undefined} stroke={highlighted ? '#1766d2' : active || highlight ? '#617896' : structural ? '#8e9fb9' : '#6584a4'} strokeWidth={active || highlight ? 1.9 : .85} opacity={active || highlight ? .9 : highlighted ? .75 : structural ? .42 : .27} strokeDasharray={edge.status === 'inferred' ? '3 4' : undefined} />
+          const d = horizontal
+            ? `M ${a.x + 107} ${a.y} C ${(a.x + b.x) / 2} ${a.y} ${(a.x + b.x) / 2} ${b.y} ${b.x - 110} ${b.y}`
+            : diagram
+            ? `M ${a.x} ${a.y + 33} C ${a.x} ${midY} ${b.x} ${midY} ${b.x} ${b.y - 37}`
+            : 'M ' + a.x + ' ' + a.y + ' Q ' + bend + ' ' + midY + ' ' + endX + ' ' + endY
+          return <path key={edge.id} d={d} fill="none" markerEnd={highlighted ? 'url(#trace-arrow)' : undefined}
+            className={highlighted && edge.status === 'inferred' ? 'traced-link' : undefined}
+            stroke={highlighted ? 'var(--accent)' : active || highlight ? 'var(--accent)' : structural ? 'var(--muted)' : 'var(--accent)'}
+            strokeWidth={diagram ? 2.4 : active || highlight ? 1.9 : 1} opacity={active || highlight ? .95 : structural ? .55 : .38}
+            strokeDasharray={edge.status === 'inferred' ? '4 5' : undefined} />
         })}
         {points.map(point => {
           const { x, y } = pointAt(point)
@@ -238,10 +289,18 @@ export function Graph({ data, selection, onSelect, visible, relations, zoomTo, r
           const label = graphLabel(point, active)
           return <g key={point.id} data-id={point.id} className="graph-node" transform={'translate(' + x + ' ' + y + ')'} role="button" tabIndex={0} aria-label={point.name + ' ' + kinds[point.kind].label} aria-pressed={selected} onMouseEnter={() => setHover(point.id)} onMouseLeave={() => setHover('')} onClick={() => onSelect(point.id)} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onSelect(point.id) } }}>
             <title>{point.qualified + (point.path ? ' · ' + point.path : '')}</title>
+            {diagram ? <>
+              <rect x="-107" y="-33" width="214" height="66" rx="13" fill="var(--surface)" stroke={color} strokeOpacity={active ? 1 : .52}
+                strokeWidth={active ? 2 : 1.4} style={active ? { filter: 'drop-shadow(0 3px 7px #0053ae30)' } : undefined}/>
+              <path d={shape(point)} transform="translate(-82 0)" fill={color} fillOpacity=".46" stroke={color} strokeWidth={1.8}/>
+              <text x="-61" y="16" fill="var(--ink)" fontSize={17} fontWeight={620}>{point.name.length > 16 ? point.name.slice(0, 14) + '…' : point.name}{' '}</text>
+              <text x="-61" y="-7" fill={color} fontSize={14} fontWeight={590}>{kinds[point.kind].label}</text>
+            </> : <>
             {active && <circle r={point.radius + 9} fill={color} fillOpacity=".12" stroke={color} strokeOpacity=".46" strokeDasharray={selected ? '2 2' : undefined} />}
             <circle r={Math.max(12, point.radius)} fill="transparent" />
-            <path d={shape(point)} fill={color} fillOpacity={selected ? 1 : point.kind === 'function' || point.kind === 'method' ? .72 : .22} stroke={color} strokeWidth={selected ? 1.65 : 1.12} />
-            {showLabel && <text className={'node-label' + (active ? ' current' : '')} y={point.radius + 13} textAnchor="middle" fill={active ? color : '#34445b'}>{label}</text>}
+            <path d={shape(point)} style={active ? { filter: 'drop-shadow(0 0 6px ' + color + ')' } : undefined} fill={color} fillOpacity={selected ? 1 : point.kind === 'function' || point.kind === 'method' ? .72 : .22} stroke={color} strokeWidth={selected ? 1.65 : 1.12} />
+            {showLabel && <text className={'node-label' + (active ? ' current' : '')} y={point.radius + 15} textAnchor="middle" fill={active ? color : 'var(--text)'}>{label}</text>}
+            </>}
           </g>
         })}
       </g>

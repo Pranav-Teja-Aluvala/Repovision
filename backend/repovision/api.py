@@ -21,6 +21,8 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import local_models
 from .briefing import build_briefing
+from .explain import annotate
+from .github import GitHubClient
 from .graph import CodeGraph
 from .ingest import IndexError, RepositoryError, github_snapshot, local_snapshot
 from .investigation import InvestigationError, investigate, model_status
@@ -36,6 +38,7 @@ index_lock = Lock()
 investigation_lock = Lock()
 cloud_lock = Lock()
 cache_lock = Lock()
+github = GitHubClient()
 
 
 @asynccontextmanager
@@ -191,6 +194,16 @@ def briefing(repo_id: str):
     return build_briefing(get_graph(repo_id))
 
 
+@app.get("/api/repositories/{repo_id}/github")
+def github_activity(repo_id: str, path: str | None = Query(default=None, min_length=1, max_length=1024)):
+    """Read GitHub activity at the indexed commit, optionally scoped to an indexed file."""
+    graph = get_graph(repo_id)
+    try:
+        return github.activity(graph.snapshot, path)
+    except RepositoryError as exc:
+        raise HTTPException(exc.status, {"code": exc.code, "message": str(exc)}) from exc
+
+
 @app.get("/api/repositories/{repo_id}/search")
 def search(repo_id: str, q: str = Query(min_length=1, max_length=180)):
     return get_graph(repo_id).search(q)
@@ -202,8 +215,13 @@ def node_detail(repo_id: str, node: str = Query(max_length=700)):
 
 
 @app.get("/api/repositories/{repo_id}/source")
-def source(repo_id: str, node: str = Query(max_length=700), start: int | None = Query(default=None, ge=1), limit: int = Query(default=100, ge=1, le=160)):
-    return get_node(repo_id, node).source(node, start, limit)
+def source(repo_id: str, node: str = Query(max_length=700), start: int | None = Query(default=None, ge=1),
+           limit: int = Query(default=100, ge=1, le=160), explain: bool = False):
+    graph = get_node(repo_id, node)
+    window = graph.source(node, start, limit)
+    if explain:
+        window["notes"] = annotate(graph, window) if window["lines"] else []
+    return window
 
 
 @app.get("/api/repositories/{repo_id}/neighborhood")

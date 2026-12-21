@@ -5,7 +5,7 @@ export type Evidence = { path: string; line: number; node?: string }
 export type Edge = { id: string; source: string; target: string; kind: string; status: 'verified' | 'inferred'; evidence: Evidence[] }
 export type Repository = {
   id: string
-  repository: { name: string; origin: string; ref: string }
+  repository: { name: string; origin: string; ref: string; commit: string | null }
   nodes: Node[]
   edges: Edge[]
   stats: { files: number; python_files: number; symbols: number; relationships: number; unresolved: number; lines: number; cycles: number; kinds: Partial<Record<Kind, number>> }
@@ -36,15 +36,15 @@ export type Answer = { answer: string; citations: Record<string, Evidence>; even
 export type Model = { ready: boolean; running: boolean; model: string }
 
 export const kinds: Record<Kind, { label: string; color: string }> = {
-  repository: { label: 'Repository', color: '#516983' },
-  directory: { label: 'Directory', color: '#1878ae' },
-  file: { label: 'File', color: '#466cd6' },
-  config: { label: 'Config', color: '#a75d29' },
-  class: { label: 'Class', color: '#906418' },
-  function: { label: 'Function', color: '#13816d' },
-  method: { label: 'Method', color: '#267c59' },
-  endpoint: { label: 'Endpoint', color: '#a74687' },
-  external: { label: 'External', color: '#726987' },
+  repository: { label: 'Repository', color: 'light-dark(#5d46bb, #b09aff)' },
+  directory: { label: 'Directory', color: 'light-dark(#0065a2, #6cc6ff)' },
+  file: { label: 'File', color: 'light-dark(#1a55b1, #90acff)' },
+  config: { label: 'Config', color: 'light-dark(#934900, #fabb84)' },
+  class: { label: 'Class', color: 'light-dark(#815100, #fcd775)' },
+  function: { label: 'Function', color: 'light-dark(#036659, #6de7c8)' },
+  method: { label: 'Method', color: 'light-dark(#267020, #99e89a)' },
+  endpoint: { label: 'Endpoint', color: 'light-dark(#aa2674, #ff98d9)' },
+  external: { label: 'External', color: 'light-dark(#75488a, #c4b3e6)' },
 }
 
 export function locationOf(node: Node) {

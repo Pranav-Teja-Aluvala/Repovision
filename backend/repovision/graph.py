@@ -223,7 +223,8 @@ class CodeGraph:
     def data(self) -> dict:
         counts = Counter(node["kind"] for node in self.nodes.values())
         return {
-            "repository": {"name": self.snapshot.name, "origin": self.snapshot.origin, "ref": self.snapshot.ref},
+            "repository": {"name": self.snapshot.name, "origin": self.snapshot.origin, "ref": self.snapshot.ref,
+                           "commit": self.snapshot.commit},
             "nodes": list(self.nodes.values()), "edges": list(self.edges.values()),
             "stats": {
                 "files": len(self.snapshot.files), "python_files": len(self.indexes),

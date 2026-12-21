@@ -67,7 +67,13 @@ def revisions(graph: CodeGraph, demo: bool, base: str, head: str) -> tuple[Snaps
         path = "waypoint/routing.py"
         files[path] = files[path].replace("    return build_route(start, end)", "    route = build_route(start, end)\n    return route", 1)
         return replace(current, files=files, ref="Demo baseline"), replace(current, ref="Waypoint sample")
-    source = (lambda ref: github_snapshot(current.origin, ref)) if current.origin.startswith("https://github.com/") else (lambda ref: local_revision(current, ref))
+    def source(ref: str) -> Snapshot:
+        if current.origin.startswith("https://github.com/"):
+            if ref == current.commit:
+                return replace(current, ref=ref)
+            return github_snapshot(current.origin, ref)
+        return local_revision(current, ref)
+
     return source(base), source(head)
 
 

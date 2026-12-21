@@ -33,12 +33,12 @@ export function ImportDialog({ close, onOpen, initialSource = 'github' }: { clos
       <button type="button" className="bare-button dialog-close" aria-label="Close dialog" disabled={busy} onClick={close}><X size={18} /></button>
       <div className="dialog-icon"><FolderOpen size={23} /></div>
       <h2 id="import-title">Open a repository</h2>
-      <p>Paste a public GitHub link or enter the path to a folder on this computer.</p>
+      <p>Paste a public GitHub link, enter owner/repo, or open a folder on this computer.</p>
       <div className="import-tabs">
         <button type="button" disabled={busy} className={source === 'github' ? 'active' : ''} onClick={() => { setSource('github'); setError(undefined) }}><Github size={16} /> GitHub</button>
         <button type="button" disabled={busy} className={source === 'local' ? 'active' : ''} onClick={() => { setSource('local'); setError(undefined) }}><FolderOpen size={16} /> Local folder</button>
       </div>
-      <label>{source === 'github' ? 'Public GitHub repository URL' : 'Full folder path'}<input name="repository-location" autoFocus required maxLength={700} spellCheck={false} autoCapitalize="none" value={location} disabled={busy} onChange={event => setPaths({ ...paths, [source]: event.target.value })} placeholder={source === 'github' ? 'https://github.com/owner/repository' : 'D:\\projects\\my-repository'} /></label>
+      <label>{source === 'github' ? 'Public GitHub repository' : 'Full folder path'}<input name="repository-location" autoFocus required maxLength={700} spellCheck={false} autoCapitalize="none" value={location} disabled={busy} onChange={event => setPaths({ ...paths, [source]: event.target.value })} placeholder={source === 'github' ? 'GitHub URL or owner/repo' : 'D:\\projects\\my-repository'} /></label>
       {source === 'local' && <p className="dialog-hint">In File Explorer, right-click your project folder, select <strong>Copy as path</strong>, then paste it here.</p>}
       {source === 'github' && <label>Branch, tag, or commit <span>Optional</span><input name="repository-ref" maxLength={120} value={ref} disabled={busy} onChange={event => setRef(event.target.value)} placeholder="Default branch" /></label>}
       {error && <RepositoryIssue error={error} hasRevision={source === 'github' && Boolean(ref.trim())} onRecover={code => {

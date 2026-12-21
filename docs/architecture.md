@@ -21,6 +21,30 @@ flowchart TD
   G --> J["Overview and interview prep"]
 ```
 
+### GitHub activity
+
+Enter a public GitHub URL or `owner/repo`. Repovision keeps the commit ID from the source archive. The [GitHub client](../backend/repovision/github.py) makes read-only REST requests to `api.github.com` without a token.
+
+| Action | GitHub API request |
+| --- | --- |
+| Open Overview | [Get a repository](https://docs.github.com/en/rest/repos/repos#get-a-repository) for the default branch, stars and forks |
+| Browse recent activity | [List commits](https://docs.github.com/en/rest/commits/commits#list-commits) with `sha` set to the snapshot commit and `per_page=30` |
+| Open History in the file inspector | List commits with the same `sha` and the selected indexed `path` |
+
+**Review commit** compares a commit to its first parent. An initial commit has no parent. GitHub supplies the history, while the local indexer compares the two revisions. The workspace can still show indexed files when GitHub throttles activity requests.
+
+The local route `GET /api/repositories/{id}/github` accepts an optional indexed file path. GitHub receives the public repository name, commit and any selected path. The server keeps normalized results for five minutes. It discards raw author emails, signatures and message bodies. The bundled sample and local folders use no GitHub API requests.
+
+For a quick check, open `Pranav-Teja-Aluvala/Repovision`, select **Review commit** on a recent change and compare the two revision fields to the commit and first parent on GitHub. For help with an import, see [project support](../.github/SUPPORT.md).
+
+### Reading a line
+
+Click **Read line by line** on the home screen to open the sample at a call inside `plan_route`. Select any source line in the inspector, a review, a tour stop or a rehearsal. Use ↑ and ↓ to step through a file. Enter a line number and press Enter to jump. Follow a definition, then use the back arrow to return to the previous file and line. Esc closes the reader.
+
+The reader requests a window of up to 120 lines with `explain=true` on the existing source endpoint. [Line notes](../backend/repovision/explain.py) use Python syntax trees for successfully indexed files. The analysis considers enclosing definitions and multiline statements even when they begin before the visible window. Links come from the graph's source evidence. An inferred call can resolve differently at runtime.
+
+JavaScript, TypeScript and JSX use a [Lezer parser](../frontend/src/scriptNotes.ts) loaded locally on demand. It reads the displayed window to describe declarations, calls, JSX and common React hooks. Since partial code can omit surrounding definitions, these descriptions are labeled **Reading hint**. Other formats and unparsed lines use simpler rules, and unfamiliar syntax is marked as such. The reader neither runs the code nor sends source to a model.
+
 ### Finding the connections
 
 I walk Python syntax trees to find definitions, imports, calls, and supported route decorators. FastAPI serves that shared NetworkX graph to the React workspace, where I use D3 for the code map. Non-Python files are still browsable, and dynamic calls can leave gaps in the Python graph.
@@ -83,7 +107,7 @@ The Dependencies and Call paths views show navigable paths. Unresolved reference
 ## Index boundaries
 
 - The service binds to loopback. The workspace keeps the bundled sample and two recent user indexes in memory.
-- Imports accept public GitHub HTTPS repositories or absolute local folder paths. Local directory links, junctions, common dependency folders, large files, binary files, and likely secret-bearing files are skipped.
+- Imports accept public GitHub URLs, owner/repo shorthand or absolute local folder paths. Local directory links, junctions, common dependency folders, large files, binary files, and likely secret-bearing files are skipped.
 - Default budgets include 1,500 files, 350 KB per file, 15 MB of indexed source, 24 MB per compressed GitHub snapshot, and 64 MB after decompression. The index reports when coverage is limited.
 - The Full graph caps its initial rendering at 380 nodes for large indexes. The available index stays searchable in the Explorer.
 
@@ -109,16 +133,18 @@ Requires Python 3.11 or newer and Node.js 22.12 or newer.
 .\start.ps1
 ```
 
-Open [the local workspace](http://127.0.0.1:8765/). Paste a public GitHub URL, open a local folder, or choose **Try the Waypoint sample**. GitHub imports accept an optional branch, tag, or commit.
+Open [the local workspace](http://127.0.0.1:8765/). Paste a public GitHub URL, open a local folder, or choose **Try demo**. GitHub imports accept an optional branch, tag, or commit.
 
 Run `.\start.ps1 -Setup` to refresh dependencies and rebuild after source changes. The launcher serves the API and built frontend from one loopback address.
 
 ## Explore
 
+Choose **System**, **Light** or **Dark** from the header. The preference is saved in this browser when local storage is available. System tracks the operating system. Orbit respects reduced motion and includes pause and reset controls.
+
 - **Overview** extracts the project description and documented setup commands. For GitHub imports, **Raw README** opens the source at the indexed commit when available.
 - **Interview prep** provides practice questions with source-backed talking points. **Copy practice notes** includes the source paths and line numbers.
 - In the **Code map**, select **Structure**, **Dependencies**, **Call paths**, or **Complexity**.
-- **Structure** opens one level of files and symbols at a time. Switch to **Full graph** to see connections across the repository.
+- **Structure** opens one level of files and symbols at a time. Switch to **Full graph** to see connections across the repository. **Orbit** displays up to 150 files. Drag or use the arrow keys to rotate, then select a file to inspect its source.
 - **Review** compares two Git branches, tags, or commit SHAs and traces potential dependents from changed Python symbols. Open the Waypoint sample to try the bundled comparison, or compare a public GitHub project or the root of a local Git repository. Comparing another pair replaces the previous review. The review covers indexed source and does not run tests.
 - **Tour** walks through inferred calls from an indexed entry point, with a focused path and source preview at each stop.
 - **Interview rehearsal** presents one prompt at a time. Draft an answer, reveal the talking points and sources, then practice the follow-up. Review can start a rehearsal with a prompt about the selected change.
@@ -165,12 +191,14 @@ Push-Location backend
 & ..\.venv\Scripts\python.exe -m pytest -q
 Pop-Location
 Push-Location frontend
-npm run build
+npm.cmd run build
+npx.cmd playwright install chromium --only-shell
+npm.cmd test
 Pop-Location
 ```
 
 ## Screens from Waypoint
 
-| Architecture Tour | Interview Rehearsal |
-| --- | --- |
-| ![A Waypoint route in Architecture Tour](assets/architecture-tour.webp) | ![A source-linked practice question](assets/interview-rehearsal.webp) |
+[![The line reader showing a call and its related definition](assets/line-reader.jpg)](assets/line-reader.jpg)
+
+[![Call paths from the Waypoint route planner](assets/call-paths.jpg)](assets/call-paths.jpg)
