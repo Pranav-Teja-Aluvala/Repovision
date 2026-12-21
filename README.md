@@ -13,7 +13,7 @@
 
 From this checkout on Windows with Python 3.11+ and Node.js 22.12+, run `.\start.ps1 -Setup` in PowerShell. Open [Repovision](http://127.0.0.1:8765/) and choose **Read line by line**. Follow `find_stop` into the next file, then go back to the call. The sample runs offline after setup.
 
-Choose **Code map** to drag files and inspect their connections. In **Advanced**, choose **One step** to isolate a node and its direct neighbors.
+In **Code map**, choose **Trace** and select any two bubbles to highlight the shortest visible connection. Select a name along the path to inspect its source. In **Advanced**, choose **One step** to isolate a node and its direct neighbors.
 
 To explore a public GitHub project, enter `owner/repo`. Choose **Revision** to pin a branch, tag, or commit. Pick a commit in **Overview** to review its changes, or open **History** on an indexed file.
 

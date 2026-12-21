@@ -71,6 +71,33 @@ export function bubbleNetwork(data: Repository, visible: Set<Kind>, relations: b
 
 export type Network = ReturnType<typeof bubbleNetwork>
 
+// Trace the displayed graph in either direction, including file membership.
+// A trace explains how items connect, independently of runtime call order.
+export function shortestConnection(links: Connection[], start: string, end: string) {
+  const neighbors = new Map<string, string[]>()
+  for (const { source, target } of links) {
+    if (!neighbors.has(source)) neighbors.set(source, [])
+    if (!neighbors.has(target)) neighbors.set(target, [])
+    neighbors.get(source)!.push(target)
+    neighbors.get(target)!.push(source)
+  }
+  const parent = new Map([[start, start]])
+  const queue = [start]
+  for (const id of queue) {
+    if (id === end) {
+      const path = [end]
+      while (path[0] !== start) path.unshift(parent.get(path[0])!)
+      return path
+    }
+    for (const next of neighbors.get(id) ?? []) {
+      if (parent.has(next)) continue
+      parent.set(next, id)
+      queue.push(next)
+    }
+  }
+  return []
+}
+
 // Divide a ring into sectors, allocating extra angle for second-hop neighbors.
 function neighborhood({ points, parents, center }: Network, ratio: number) {
   const positions = new Map([[center, { x: 0, y: 0 }]])

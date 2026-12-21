@@ -67,7 +67,7 @@
 .map-options details { border-top: 1px solid var(--line); margin-top: 6px; padding-block: 5px; }
 .map-options summary { font-weight: 560; padding: 6px 0; cursor: pointer; }
 .map-options p { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; padding-block: 5px; }
-.bubble-map.graph-view { background: var(--map-bg); }
+.bubble-map.graph-view { background: var(--map-bg); container-type: inline-size; }
 .bubble-map .graph-svg { overflow: hidden; animation: settle .56s cubic-bezier(.18,.74,.22,1); }
 .bubble:focus:not(:focus-visible) { outline: 0; }
 .bubble { transition: opacity .17s ease; }
@@ -82,7 +82,38 @@
 .bubble.faded { opacity: .23; }
 .bubble-lines line { transition: opacity .18s, stroke .18s; }
 .moving-link { stroke-dasharray: 5 5; animation: link-flow .85s linear infinite; }
-.bubble-count { position: absolute; left: 22px; bottom: 25px; font-size: 13px; color: var(--muted); pointer-events: none; }
+.trace-start, .trace-bar {
+  position: absolute; bottom: 15px; left: 18px; display: flex; align-items: center;
+  gap: 10px; max-width: calc(100% - 205px); font-size: 13px; color: var(--text);
+}
+.trace-start button, .trace-bar {
+  display: flex; align-items: center; gap: 7px; border-radius: 15px; background: var(--glass);
+  backdrop-filter: blur(18px); border: 1px solid var(--line); box-shadow: var(--map-shadow);
+  padding: 4px 5px 4px 13px; min-height: 42px; color: var(--text); font-weight: 540;
+}
+.trace-start button { padding-right: 13px; }
+.trace-start button:hover, .trace-stops button:hover { background: var(--accent-bg); color: var(--accent); }
+.trace-bar { animation: slide-in .2s ease-out; --from: -8px; }
+.trace-bar > svg { color: var(--accent); flex-shrink: 0; }
+.trace-bar strong { max-width: 32%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.trace-bar span { white-space: nowrap; color: var(--muted); }
+.trace-stops { display: flex; overflow: auto; scrollbar-width: thin; align-items: center; }
+.trace-stops button {
+  color: var(--accent); font-weight: 570; white-space: nowrap; background: none;
+  border: 0; border-radius: 9px; padding: 8px; outline-offset: -3px;
+}
+.trace-stops button + button::before { content: ''; display: inline-block; width: 12px; margin: 0 10px 4px 0; border-bottom: 1px solid var(--muted); }
+.bubble-count { font-size: 13px; color: var(--muted); pointer-events: none; }
+@container (max-width: 560px) {
+  .bubble-count { display: none; }
+  .trace-start, .trace-bar { bottom: 10px; left: 10px; max-width: calc(100% - 20px); }
+  .trace-bar { bottom: auto; top: 4px; font-size: 12px; }
+  .trace-bar:has(.trace-stops) { padding-left: 6px; gap: 2px; }
+  .trace-bar:has(.trace-stops) > :is(svg, span) { display: none; }
+  .trace-stops button { padding-inline: 5px; }
+  .trace-stops button + button::before { width: 8px; margin-right: 6px; }
+  .bubble-map .graph-controls { bottom: 10px; right: 10px; }
+}
 .bubble-map .graph-controls { bottom: 15px; right: 18px; }
 .bubble-map .zoom-fit { width: 46px; font-weight: 520; font-size: 12px; color: var(--text); font-variant-numeric: tabular-nums; }
 .map-stage .inspector { animation: slide-in .21s ease-out; }
@@ -99,7 +130,7 @@
   .map-popup { top: 56px; max-height: calc(100% - 65px); }
   .map-views { left: 10px; }
   .map-options { right: 10px; }
-  .bubble-count { left: 12px; bottom: 23px; font-size: 11px; max-width: calc(100% - 182px); }
+  .trace-start, .trace-bar { left: 10px; }
   .bubble-map .graph-controls { bottom: 10px; right: 10px; }
   .bubble-labels .hub-name { font-size: 12px; }
 }
@@ -109,5 +140,5 @@
   .map-toolbar { gap: 3px; padding-inline: 6px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .moving-link, .bubble-map .graph-svg, .map-stage .explorer, .map-stage .inspector, .map-popup { animation: none; }
+  .trace-bar, .moving-link, .bubble-map .graph-svg, .map-stage .explorer, .map-stage .inspector, .map-popup { animation: none; }
 }
