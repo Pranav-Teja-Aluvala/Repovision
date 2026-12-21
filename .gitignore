@@ -4,6 +4,8 @@ __pycache__/
 *.py[cod]
 frontend/node_modules/
 frontend/dist/
+frontend/playwright-report/
+frontend/test-results/
 *.log
 .env
 .env.*
