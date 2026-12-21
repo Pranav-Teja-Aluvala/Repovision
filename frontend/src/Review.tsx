@@ -116,7 +116,7 @@ export function Review({ repo, rehearse, initial, consumed }: {
               }}>{match.node.name} · {evidence.path}:{evidence.line || 1}</button>
             })}</div>}
           </> : <p role="status">Finding potential dependents…</p>}
-          {source && <><h3>{source.path || 'Source preview'}</h3><pre className="review-source">{source.lines.map((value, index) => <span key={index} className={source.start + index === (preview?.line ?? preview?.node.line) ? 'source-highlight' : ''}>{String(source.start + index).padStart(4)}  {value}{'\n'}</span>)}</pre></>}
+          {source && <><h3>{source.path || 'Source preview'}</h3><pre tabIndex={0} className="review-source">{source.lines.map((value, index) => <span key={index} className={source.start + index === (preview?.line ?? preview?.node.line) ? 'source-highlight' : ''}>{String(source.start + index).padStart(4)}  {value}{'\n'}</span>)}</pre></>}
         </section>
       </div>}
     </>}

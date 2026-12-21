@@ -129,8 +129,8 @@ export function StructureMap({ data, selected, zoomTo, visible, openDetails, hid
             const name = node?.name ?? 'External packages'
             const info = expandable && total ? total + (total === 1 ? ' entry' : ' entries') : node ? kinds[node.kind].label : 'Packages'
             return <button className={'structure-branch' + (selected === id ? ' current' : '')}
-              key={id} title={node?.path || name} aria-label={(expandable ? 'Open ' : 'Inspect ') + name}
-              onClick={() => expandable ? openGroup(id) : openDetails(id)}>
+              key={id} title={node?.path || name} onClick={() => expandable ? openGroup(id) : openDetails(id)}>
+              <span className="screen-reader">{expandable ? 'Open' : 'Inspect'}</span>
               <span className="structure-branch-icon">
                 {node ? <NodeIcon kind={node.kind} size={20}/> : <PackageOpen size={20}/>}
               </span>

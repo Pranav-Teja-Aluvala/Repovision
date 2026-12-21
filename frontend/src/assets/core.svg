@@ -1,0 +1,32 @@
+<svg viewBox="0 0 120 136" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="top" x2=".9" y2="1">
+      <stop stop-color="#e3e9ff"/><stop offset=".48" stop-color="#b596ff"/><stop offset="1" stop-color="#7155ff"/>
+    </linearGradient>
+    <linearGradient id="left" x2="1" y2=".6">
+      <stop stop-color="#8d5dff"/><stop offset=".53" stop-color="#5622da"/><stop offset="1" stop-color="#af65ff"/>
+    </linearGradient>
+    <linearGradient id="right" x2=".96" y2="1">
+      <stop stop-color="#7047fa"/><stop offset=".45" stop-color="#331899"/><stop offset="1" stop-color="#8a7dff"/>
+    </linearGradient>
+    <radialGradient id="light"><stop stop-color="#fff"/><stop offset=".21" stop-color="#f5eaff" stop-opacity=".9"/><stop offset="1" stop-color="#a989ff" stop-opacity="0"/></radialGradient>
+    <pattern id="lines" width="3.6" height="3.6" patternUnits="userSpaceOnUse"><path d="M0 0H4" stroke="#dfdeff" stroke-width=".6"/></pattern>
+  </defs>
+  <g stroke-linejoin="round">
+    <path d="M60 3 116 35V100L60 133 4 100V35Z" stroke="#ccbaff" stroke-opacity=".7"/>
+    <path d="M60 8 112 38V98L60 128 8 98V38Z" fill="#502ab6" stroke="#ebdbff" stroke-width="2"/>
+    <path d="M60 8 112 38 60 68 8 38Z" fill="url(#top)"/>
+    <path d="M60 68V128L8 98V38Z" fill="url(#left)"/>
+    <path d="M60 68 112 38V98L60 128Z" fill="url(#right)"/>
+    <path d="M60 68 112 38V98L60 128Z" fill="url(#lines)" opacity=".37"/>
+    <path d="M8 38 60 68 112 38M60 68V128" stroke="#fff" stroke-width="2"/>
+    <path d="M12 45 56 70V120L12 95Z M64 70 108 45V95L64 120Z M17 38 60 13 103 38 60 63Z" stroke="#e9ddff" stroke-opacity=".6"/>
+    <path d="M13 46 54 70 55 117M65 72V117L106 94" stroke="#b899ff" stroke-width="3"/>
+    <path d="M8 38 60 8 112 38" stroke="#fff" stroke-width="2"/>
+    <path d="M16 38 60 13 80 25 35 49Z" fill="white" opacity=".28"/>
+    <path d="M8 98 60 128 112 98M8 38V98" stroke="#ffceff" stroke-width="2"/>
+    <path d="M60 8 8 38 60 68 112 38Z" fill="url(#light)" opacity=".7"/>
+    <circle cx="60" cy="68" r="29" fill="url(#light)"/><circle cx="9" cy="38" r="15" fill="url(#light)"/>
+    <circle cx="60" cy="127" r="12" fill="url(#light)"/><circle cx="112" cy="38" r="19" fill="url(#light)"/>
+  </g>
+</svg>

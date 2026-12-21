@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BookOpen, ChevronDown, CircleAlert, FileText, Flame, FolderOpen, GitBranch, GraduationCap, Layers3, LoaderCircle, MessageCircle, Network, PanelLeft, PanelRight, Route, Search, SlidersHorizontal, Waypoints } from 'lucide-react'
 import { Graph } from './Graph'
+import { Orbit } from './Orbit'
+import { Orbit as OrbitIcon, ArrowUpRight, Github, ArrowRight } from 'lucide-react'
 import { Review } from './Review'
 import type { Commit, ReviewCommit } from './GitHubActivity'
 import { Tour } from './Tour'
@@ -16,7 +18,7 @@ import { StartScreen } from './StartScreen'
 import { PageNotFound } from './IssueState'
 import { AIWorkspace } from './AIWorkspace'
 import { getBriefing, Interview, Overview } from './Briefing'
-import { api, ApiError, indexExpiredEvent, kinds, type AIBrief, type Briefing, type CloudProvider, type Detail, type Evidence, type Kind, type Mode, type Neighborhood, type Repository, type Source } from './model'
+import { api, ApiError, indexExpiredEvent, kinds, type AIBrief, type Briefing, type CloudProvider, type Detail, type Evidence, type Kind, type Mode, type Neighborhood, type Node, type Repository, type Source } from './model'
 import './style.css'
 
 const modes = {
@@ -49,9 +51,9 @@ function rememberRepo(id?: string) {
   } catch { /* Browsers can disable session storage. */ }
 }
 
-function sectionFromUrl(): Section {
+function sectionFromUrl(): Section | 'home' {
   const hash = window.location.hash.slice(1)
-  return Object.hasOwn(sections, hash) ? hash as Section : 'overview'
+  return Object.hasOwn(sections, hash) ? hash as Section : 'home'
 }
 
 function initialSelection(data: Repository) {
@@ -73,10 +75,10 @@ function App() {
   const [initialError, setInitialError] = useState('')
   const [briefing, setBriefing] = useState<Briefing>()
   const [briefingError, setBriefingError] = useState('')
-  const [section, setSection] = useState<Section>(sectionFromUrl)
+  const [section, setSection] = useState(sectionFromUrl)
   const [selected, setSelected] = useState('repository')
   const [mode, setMode] = useState<Mode>('atlas')
-  const [treeLayout, setTreeLayout] = useState(true)
+  const [layout, setLayout] = useState<'tree' | 'graph' | 'orbit'>('tree')
   const [tab, setTab] = useState<'details' | 'source' | 'history'>('details')
   const [showExplorer, setShowExplorer] = useState(() => window.innerWidth >= 840)
   const [showInspector, setShowInspector] = useState(() => window.innerWidth >= 1140)
@@ -98,7 +100,7 @@ function App() {
   const [startLine, setStartLine] = useState<number>()
   const [highlightLine, setHighlightLine] = useState<number>()
 
-  function navigate(next: Section) {
+  function navigate(next: Section | 'home') {
     setSection(next)
     setFilterOpen(false)
     if (window.location.hash !== '#' + next) window.location.hash = next
@@ -114,7 +116,7 @@ function App() {
     setData(repo)
     setSelected(initialSelection(repo))
     setMode('atlas')
-    setTreeLayout(true)
+    setLayout('tree')
     setTab('details')
     setVisible(new Set(kindList))
     setRelations(true)
@@ -194,7 +196,7 @@ function App() {
 
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
-      if (!data || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || importing || (event.target instanceof HTMLElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName))) return
+      if (!data || section === 'home' || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || importing || (event.target instanceof HTMLElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName))) return
       if (event.key === '/') {
         event.preventDefault()
         openSearch()
@@ -203,7 +205,17 @@ function App() {
     }
     document.addEventListener('keydown', key)
     return () => document.removeEventListener('keydown', key)
-  }, [importing, data])
+  }, [importing, data, section])
+
+  useEffect(() => {
+    const narrow = window.matchMedia('(max-width: 830px)')
+    const resize = () => {
+      setShowExplorer(!narrow.matches)
+      setShowInspector(window.innerWidth >= 1140)
+    }
+    narrow.addEventListener('change', resize)
+    return () => narrow.removeEventListener('change', resize)
+  }, [])
 
   const repoPath = data ? '/repositories/' + data.id : ''
   const encoded = encodeURIComponent(selected)
@@ -215,7 +227,7 @@ function App() {
   function openSearch() {
     navigate('map')
     setShowExplorer(true)
-    if (window.innerWidth < 760) setShowInspector(false)
+    if (window.innerWidth <= 830) setShowInspector(false)
     requestAnimationFrame(() => document.getElementById('symbol-search')?.focus())
   }
 
@@ -262,7 +274,7 @@ function App() {
     setHighlightLine(undefined)
     setTab('details')
     setShowInspector(true)
-    if (window.innerWidth < 760) setShowExplorer(false)
+    if (window.innerWidth <= 830) setShowExplorer(false)
     if (zoom && data) {
       const targetKind = data.nodes.find(node => node.id === id)?.kind
       if (targetKind) setVisible(current => new Set([...current, targetKind]))
@@ -276,7 +288,7 @@ function App() {
     if (next === 'xray' || next === 'trace') {
       setRelations(true)
       setShowInspector(true)
-      if (window.innerWidth < 760) setShowExplorer(false)
+      if (window.innerWidth <= 830) setShowExplorer(false)
       setTab('details')
     }
   }
@@ -286,6 +298,7 @@ function App() {
       ?? data?.nodes.find(item => item.id === 'file:' + evidence.path)
     if (!target) return
     setMode('atlas')
+    setLayout('tree')
     choose(target.id, true)
     openSourceLine(evidence.line)
     navigate('map')
@@ -299,29 +312,55 @@ function App() {
 
   const hasPython = (data?.stats.python_files ?? 0) > 0
   const generated = data ? generatedByRepo[data.id] : undefined
-  const showTree = mode === 'atlas' && treeLayout
+  function inspectFile(file: Node) {
+    setSelected(file.id)
+    setTab('source')
+    setMode('atlas')
+    setLayout('orbit')
+    setShowInspector(true)
+    setStartLine(undefined)
+    setHighlightLine(undefined)
+    if (window.innerWidth < 1000) setShowExplorer(false)
+    navigate('map')
+  }
+
+  const home = !data || section === 'home'
+  const showTree = mode === 'atlas' && layout === 'tree'
+  const showOrbit = mode === 'atlas' && layout === 'orbit'
   const workspaceMode = modes[mode]
   const WorkspaceIcon = workspaceMode.icon
   const reachLabel = mode === 'trace' ? 'Possible calls' : direction === 'incoming' ? 'Potential dependents' : 'Dependencies'
 
-  return <div className={'app-shell ' + (data ? 'section-' + section : 'unopened')}>
+  return <div className={'app-shell ' + (home ? 'unopened' : 'section-' + section)}>
     <header className="topbar">
-      <button className="brand" onClick={() => data ? navigate('overview') : document.getElementById('welcome-url')?.focus()} aria-label="Repovision overview"><img className="brand-mark" src={brandMark} alt="" width={35} height={35}/><span className="brand-copy"><strong>Repovision</strong><small>See your entire codebase.</small></span></button>
-      {data && <nav className="main-nav" aria-label="Main navigation">
+      <button className="brand" onClick={() => home ? document.getElementById('welcome-url')?.focus() : navigate('home')} aria-label="Repovision home"><img className="brand-mark" src={brandMark} alt="" width={35} height={35}/><span className="brand-copy"><strong>Repovision</strong></span></button>
+      {home ? <nav className="welcome-nav" aria-label="Repovision links">
+        {data && <button onClick={() => navigate('overview')}>Resume <ArrowRight size={15}/></button>}
+        <a href="https://github.com/Pranav-Teja-Aluvala/Repovision/blob/main/docs/architecture.md" target="_blank" rel="noreferrer"><BookOpen size={17}/> Docs</a>
+        <a href="https://github.com/Pranav-Teja-Aluvala/Repovision" target="_blank" rel="noreferrer"><Github size={17}/> GitHub <ArrowUpRight size={14}/></a>
+        <span><i className="indicator"/> Local workspace</span>
+      </nav> : <nav className="main-nav" aria-label="Main navigation">
         {(Object.keys(sections) as Section[]).map(item => {
           const Icon = sections[item].icon
-          return <button key={item} aria-current={item === section ? 'page' : undefined} className={item === section ? 'active' : ''} onClick={() => navigate(item)}><Icon size={17}/><span>{sections[item].name}</span></button>
+          return <button key={item} aria-label={sections[item].name} title={sections[item].name} aria-current={item === section ? 'page' : undefined} className={item === section ? 'active' : ''} onClick={() => navigate(item)}><Icon size={17}/><span>{sections[item].name}</span></button>
         })}
       </nav>}
-      {data && <div className="top-actions"><button className="button primary" onClick={() => setImporting('github')}><FolderOpen size={17}/><span>Open another repository</span></button></div>}
+      {!home && <div className="top-actions"><button className="button primary" aria-label="Open repo" title="Open another repository" onClick={() => setImporting('github')}><FolderOpen size={17}/><span>Open repo</span></button></div>}
     </header>
 
-    {!data ? (restoreId || reopening
+    {home ? (restoreId || reopening
       ? <main className="loading-screen"><LoaderCircle className="spin" size={28}/><p>Reopening repository…</p></main>
-      : <StartScreen open={repo => loadIndex(repo, true)} openLocal={() => setImporting('local')} previousError={initialError}
+      : <StartScreen open={(repo, destination = 'overview', file) => {
+          loadIndex(repo)
+          if (file) inspectFile(file)
+          else {
+            if (destination === 'map') setLayout('orbit')
+            navigate(destination)
+          }
+        }} openLocal={() => setImporting('local')} previousError={initialError}
         recovery={expiredRepo ? { label: 'Reopen repository', run: reopenExpired }
           : retryRestore ? { label: 'Retry reopening', run: () => setRestoreId(readSavedRepo()) } : undefined}/>) : section === 'overview' ? (
-      <Overview key={data.id} repo={data} briefing={briefing} generated={generated} openAI={() => navigate('ask')} error={briefingError} openSource={openCitation} openGraph={() => navigate('map')} openInterview={() => navigate('interview')} review={reviewCommit}/>
+      <Overview key={data.id} repo={data} briefing={briefing} generated={generated} openAI={() => navigate('ask')} error={briefingError} openSource={openCitation} openGraph={() => navigate('map')} openInterview={() => navigate('interview')} review={reviewCommit} inspect={inspectFile}/>
     ) : section === 'tour' ? (
       <Tour key={data.id} repo={data} briefing={briefing}/>
     ) : section === 'review' ? (
@@ -347,11 +386,11 @@ function App() {
         <div className="panel-actions">
           <button className="icon-button panel-button search-action" title="Search files and symbols (/)" onClick={openSearch}><Search size={16}/><span>Search code</span></button>
           <button className={'icon-button panel-button' + (showExplorer ? ' chosen' : '')} title="Show or hide the file explorer" aria-label="Files" aria-pressed={showExplorer} onClick={() => {
-            if (!showExplorer && window.innerWidth < 760) setShowInspector(false)
+            if (!showExplorer && window.innerWidth <= 830) setShowInspector(false)
             setShowExplorer(open => !open)
           }}><PanelLeft size={17}/><span>Files</span></button>
           <button className={'icon-button panel-button' + (showInspector ? ' chosen' : '')} title="Show or hide selected node details" aria-label="Details" aria-pressed={showInspector} onClick={() => {
-            if (!showInspector && window.innerWidth < 760) setShowExplorer(false)
+            if (!showInspector && window.innerWidth <= 830) setShowExplorer(false)
             setShowInspector(open => !open)
           }}><PanelRight size={17}/><span>Details</span></button>
         </div>
@@ -361,8 +400,8 @@ function App() {
         <Explorer key={data.id} data={data} active={selected} choose={id => choose(id, true)} hidden={!showExplorer}/>
         <main className="canvas-column">
           <div className="canvas-header">
-            <div className="canvas-title"><div className="view-icon"><WorkspaceIcon size={21}/></div><div><h1>{workspaceMode.title}</h1><p>{hasPython ? workspaceMode.description : 'Browse indexed files. Dependency and call analysis supports Python.'}</p></div></div>
-            {mode !== 'thermal' && <div className="filter-wrap">
+            <div className="canvas-title"><div className="view-icon"><WorkspaceIcon size={21}/></div><div><h1>{workspaceMode.title}</h1><p>{showOrbit ? 'Select a file to see its source. Lines connect related files.' : hasPython ? workspaceMode.description : 'Browse indexed files. Dependency and call analysis supports Python.'}</p></div></div>
+            {mode !== 'thermal' && !showOrbit && <div className="filter-wrap">
               <button className={'button secondary filter-button' + (filterOpen ? ' chosen' : '')} aria-expanded={filterOpen} onClick={() => setFilterOpen(open => !open)}><SlidersHorizontal size={15}/><span>Filters</span><ChevronDown size={14}/></button>
               {filterOpen && <div className="filter-menu">
                 <div className="filter-heading">Node types <button className="text-button" onClick={() => setVisible(new Set(kindList))}>Reset</button></div>
@@ -378,8 +417,9 @@ function App() {
           </div>
           {mode === 'atlas' && <div className="structure-layout-bar">
             <div className="segmented" role="group" aria-label="Map layout">
-              <button className={treeLayout ? 'active' : ''} aria-pressed={treeLayout} onClick={() => setTreeLayout(true)}><Layers3 size={14}/> Tree</button>
-              <button className={!treeLayout ? 'active' : ''} aria-pressed={!treeLayout} onClick={() => setTreeLayout(false)}><Network size={14}/> Full graph</button>
+              <button className={showTree ? 'active' : ''} aria-pressed={showTree} onClick={() => setLayout('tree')}><Layers3 size={14}/> Tree</button>
+              <button className={layout === 'graph' ? 'active' : ''} aria-pressed={layout === 'graph'} onClick={() => setLayout('graph')}><Network size={14}/> Full graph</button>
+              <button className={showOrbit ? 'active' : ''} aria-pressed={showOrbit} onClick={() => { setFilterOpen(false); setLayout('orbit') }}><OrbitIcon size={14}/> Orbit</button>
             </div>
           </div>}
           {analyzing && <div className="analysis-bar">
@@ -392,7 +432,7 @@ function App() {
             <CircleAlert size={16}/>{analysisError} <button className="text-button" onClick={retryMap}>Retry analysis</button>
           </div>}
           {mode === 'atlas' && <StructureMap key={data.id} data={data} selected={selected} zoomTo={zoomTo} visible={visible} openDetails={choose} hidden={!showTree}/>}
-          {mode === 'thermal' ? <Thermal data={data} select={choose}/> : !showTree && (!analyzing || showingAnalysis) && <>
+          {showOrbit ? <Orbit variant="map" repo={data} selected={node} select={inspectFile}/> : mode === 'thermal' ? <Thermal data={data} select={choose}/> : !showTree && (!analyzing || showingAnalysis) && <>
             <Graph key={data.id} data={data} selection={selected} onSelect={choose} visible={visible} relations={relations} zoomTo={zoomTo} reach={analyzing ? showingAnalysis : undefined} focus={focus}/>
             <div className="legend">
               <Layers3 size={17}/>
@@ -429,7 +469,7 @@ function App() {
 
 function currentPageExists() {
   const hash = window.location.hash.slice(1)
-  return window.location.pathname === '/' && (!hash || Object.hasOwn(sections, hash))
+  return window.location.pathname === '/' && (!hash || hash === 'home' || Object.hasOwn(sections, hash))
 }
 
 function Root() {

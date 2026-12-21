@@ -15,7 +15,7 @@ export function LessonSource({ repoId, path, node, line }: { repoId: string; pat
   }, [repoId, node, path, line])
   if (error) return <p role="alert">{error}</p>
   if (!source) return <p role="status">Loading source…</p>
-  return <><p><code>{path}:{line}</code></p><pre className="review-source">{source.lines.map((value, index) => {
+  return <><p><code>{path}:{line}</code></p><pre tabIndex={0} className="review-source">{source.lines.map((value, index) => {
     const number = source.start + index
     return <span key={number} className={number === line ? 'source-highlight' : ''}>{String(number).padStart(4)}  {value}</span>
   })}</pre></>
