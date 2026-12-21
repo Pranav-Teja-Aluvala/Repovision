@@ -68,6 +68,7 @@ class Snapshot:
     total: int = 0
     readme_url: str | None = None
     readme_from_raw: bool = False
+    commit: str | None = None
 
     def add(self, path: str, data: bytes) -> None:
         if len(data) > MAX_FILE_SIZE or self.total + len(data) > MAX_SOURCE or b"\0" in data:
@@ -186,6 +187,8 @@ class RepositoryError(IndexError):
 
 
 def github_target(url: str, ref: str) -> tuple[str, str, str]:
+    if re.fullmatch(r"[\w.-]+/[\w.-]+/?", url):
+        url = "https://github.com/" + url
     try:
         parsed = urlsplit(url.rstrip("/"))
     except ValueError as exc:
@@ -215,7 +218,7 @@ def github_snapshot(url: str, ref: str = "") -> Snapshot:
     archive = f"https://codeload.github.com/{owner}/{repo}/tar.gz/{quote(ref, safe='/')}"
     snapshot = Snapshot(repo, origin, ref)
     try:
-        request = Request(archive, headers={"User-Agent": "Repovision/0.1", "Accept": "application/gzip"})
+        request = Request(archive, headers={"User-Agent": "Repovision", "Accept": "application/gzip"})
         # Fixed HTTPS origin. Reject redirects and do not send credentials or use environment proxies.
         with build_opener(NoRedirect(), ProxyHandler({})).open(request, timeout=12) as response:
             compressed = bytearray()
@@ -230,6 +233,10 @@ def github_snapshot(url: str, ref: str = "") -> Snapshot:
             raise IndexError("The GitHub snapshot exceeded its expanded size budget.")
         with tarfile.open(fileobj=io.BytesIO(expanded), mode="r:") as handle:
             commit = handle.pax_headers.get("comment", "")
+            if re.fullmatch(r"[a-f0-9]{40}", commit):
+                snapshot.commit = commit
+            elif re.fullmatch(r"[a-f0-9]{40}", ref):
+                snapshot.commit = ref
             for index, member in enumerate(handle):
                 if index >= MAX_ENTRIES:
                     snapshot.warnings.append("Archive scan reached its entry limit.")
@@ -257,11 +264,11 @@ def github_snapshot(url: str, ref: str = "") -> Snapshot:
         raise RepositoryError("repo_unavailable", "Could not download the repository. Check your connection and try again.", 502) from exc
     readme = find_readme(snapshot.files)
     if readme:
-        raw_ref = commit if re.fullmatch(r"[a-f0-9]{40}", commit) else ref
+        raw_ref = snapshot.commit or ref
         raw_url = f"https://raw.githubusercontent.com/{owner}/{repo}/{quote(raw_ref, safe='/')}/{quote(readme, safe='/')}"
         snapshot.readme_url = raw_url
         try:
-            request = Request(raw_url, headers={"User-Agent": "Repovision/0.1"})
+            request = Request(raw_url, headers={"User-Agent": "Repovision"})
             with build_opener(NoRedirect(), ProxyHandler({})).open(request, timeout=4) as response:
                 raw = response.read(MAX_FILE_SIZE + 1)
             if len(raw) <= MAX_FILE_SIZE:

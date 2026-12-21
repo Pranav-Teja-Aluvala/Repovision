@@ -21,6 +21,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import local_models
 from .briefing import build_briefing
+from .github import GitHubClient
 from .graph import CodeGraph
 from .ingest import IndexError, RepositoryError, github_snapshot, local_snapshot
 from .investigation import InvestigationError, investigate, model_status
@@ -36,6 +37,7 @@ index_lock = Lock()
 investigation_lock = Lock()
 cloud_lock = Lock()
 cache_lock = Lock()
+github = GitHubClient()
 
 
 @asynccontextmanager
@@ -189,6 +191,16 @@ def compare_revisions(repo_id: str, request: CompareRequest):
 @app.get("/api/repositories/{repo_id}/briefing")
 def briefing(repo_id: str):
     return build_briefing(get_graph(repo_id))
+
+
+@app.get("/api/repositories/{repo_id}/github")
+def github_activity(repo_id: str, path: str | None = Query(default=None, min_length=1, max_length=1024)):
+    """Read GitHub activity at the indexed commit, optionally scoped to an indexed file."""
+    graph = get_graph(repo_id)
+    try:
+        return github.activity(graph.snapshot, path)
+    except RepositoryError as exc:
+        raise HTTPException(exc.status, {"code": exc.code, "message": str(exc)}) from exc
 
 
 @app.get("/api/repositories/{repo_id}/search")
