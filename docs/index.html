@@ -47,7 +47,8 @@
       article { grid-template-columns: 1fr; gap: 2rem; padding-block: 1.5rem 2.5rem; }
       nav, .actions { gap: .8rem; font-size: .88rem; }
       .brand { font-size: 1.07rem; gap: .4rem; }
-      button { font-size: .79rem; }
+      button { font-size: .79rem; padding-inline: .58rem; }
+      .choices { border-radius: 16px; }
     }
   </style>
 </head>
@@ -55,7 +56,7 @@
   <nav aria-label="Project">
     <span class="brand"><img src="assets/portfolio-mark.svg" alt="" width="34" height="34">Repovision</span>
     <a href="https://github.com/Pranav-Teja-Aluvala/Repovision">GitHub</a>
-    <a href="https://github.com/Pranav-Teja-Aluvala/Repovision/blob/fix/repovision-github-explorer/.github/SUPPORT.md">Support</a>
+    <a href="https://github.com/Pranav-Teja-Aluvala/Repovision/blob/main/.github/SUPPORT.md">Support</a>
   </nav>
   <main>
     <header>
@@ -63,16 +64,21 @@
       <p>Open a GitHub repository or local folder. Follow a Python function across files and see how a change could affect its callers.</p>
       <div class="actions">
         <a class="primary" href="#setup">Run locally</a>
-        <a href="https://github.com/Pranav-Teja-Aluvala/Repovision/tree/fix/repovision-github-explorer">View source ↗</a>
+        <a href="https://github.com/Pranav-Teja-Aluvala/Repovision/tree/main">View source ↗</a>
       </div>
     </header>
     <section aria-label="Waypoint sample screenshots">
       <div class="choices" role="group" aria-label="Choose a preview">
-        <button aria-pressed="true">Orbit</button>
+        <button aria-pressed="true">Graph</button>
+        <button aria-pressed="false">Orbit</button>
         <button aria-pressed="false">Line reader</button>
         <button aria-pressed="false">Call paths</button>
       </div>
       <figure>
+        <a href="assets/bubble-map.jpg"><img width="1440" height="900" src="assets/bubble-map.jpg" alt="Waypoint files grouped with their related symbols in the interactive graph"></a>
+        <figcaption>Drag a file to move its symbols. Select a bubble, then choose one or two steps in Advanced to focus on its neighbors.</figcaption>
+      </figure>
+      <figure hidden>
         <a href="assets/repovision.jpg"><img width="1440" height="900" src="assets/repovision.jpg" alt="The Orbit view in light mode with five labeled Waypoint files"></a>
         <figcaption>Rotate the map and select a file to open its source.</figcaption>
       </figure>
@@ -88,13 +94,13 @@
     <article>
       <section id="setup">
         <h2>Try the sample</h2>
-        <p>On Windows, install Python 3.11+ and Node.js 22.12+. Download the <a href="https://github.com/Pranav-Teja-Aluvala/Repovision/archive/refs/heads/fix/repovision-github-explorer.zip">explorer source</a> and extract it. Run <code>.\start.ps1 -Setup</code> in PowerShell from the project folder.</p>
+        <p>On Windows, install Python 3.11+ and Node.js 22.12+. Download the <a href="https://github.com/Pranav-Teja-Aluvala/Repovision/archive/refs/heads/main.zip">explorer source</a> and extract it. Run <code>.\start.ps1 -Setup</code> in PowerShell from the project folder.</p>
         <p>Open the <a href="http://127.0.0.1:8765/">local workspace</a> and choose <strong>Read line by line</strong>. Use the arrow keys to step through Waypoint. The sample works offline after setup.</p>
       </section>
       <section>
         <h2>Review a GitHub commit</h2>
         <p>Enter a public <code>owner/repo</code> in Repovision. Choose a commit in Overview and select <strong>Review commit</strong>. Compare it with its first parent, then trace potential dependents from a changed Python function.</p>
-        <p>Read-only GitHub API requests provide recent activity and file history. The app indexes source on your computer. <a href="https://github.com/Pranav-Teja-Aluvala/Repovision/blob/fix/repovision-github-explorer/docs/architecture.md#github-activity">How it works ↗</a></p>
+        <p>Read-only GitHub API requests provide recent activity and file history. The app indexes source on your computer. <a href="https://github.com/Pranav-Teja-Aluvala/Repovision/blob/main/docs/architecture.md#github-activity">How it works ↗</a></p>
       </section>
     </article>
   </main>

@@ -109,13 +109,27 @@ The Dependencies and Call paths views show navigable paths. Unresolved reference
 - The service binds to loopback. The workspace keeps the bundled sample and two recent user indexes in memory.
 - Imports accept public GitHub URLs, owner/repo shorthand or absolute local folder paths. Local directory links, junctions, common dependency folders, large files, binary files, and likely secret-bearing files are skipped.
 - Default budgets include 1,500 files, 350 KB per file, 15 MB of indexed source, 24 MB per compressed GitHub snapshot, and 64 MB after decompression. The index reports when coverage is limited.
-- The Full graph caps its initial rendering at 380 nodes for large indexes. The available index stays searchable in the Explorer.
+- The graph displays up to 380 nodes. Projects with over 180 indexed nodes open in the files-only view. Search still covers the full index. Selecting a symbol in search brings it into the graph.
 
 ## Map views
 
+![Waypoint files and their symbols in the dark graph view](assets/bubble-map.jpg)
+
+The code map opens on **Graph**. The [layout](../frontend/src/bubbles.ts) uses D3 forces to position file groups, with each file’s Python symbols arranged around it. Larger bubbles indicate more connections within a node type. Gray links connect groups. Hover a bubble to highlight its direct neighbors, or select it to open the inspector. Drag a file to reposition its group, drag the background to pan and scroll to zoom. Select the zoom percentage to fit the graph or the frame icon to restore the original positions.
+
+Select **Trace** and choose two bubbles to see the shortest connection in the current graph. The highlighted path follows visible links in either direction, including file and folder membership. Select a name along the path to inspect it. Choose a different destination to compare paths, or press Esc to finish. Use **Call paths** for inferred Python call directions.
+
+With the graph focused, use the arrow keys to move between bubbles and Enter to select one. The map keeps its zoom level when the inspector opens or closes.
+
+Select **Advanced** to isolate one or two steps from a selected node. These steps follow visible links in both directions, including containment. Use **Direction arrows** to see the original direction. **Files and folders only** combines cross-file links between the same endpoints. You can also show external packages, filter types, hide dependency links, adjust spacing and bubble size, or change colors and labels.
+
+Press `/` to search. The expand icon hides the main navigation for a focused view. Press Esc to restore it. Use the **Graph** dropdown to change views.
+
 | Direction | Primary interaction |
 | --- | --- |
-| Structure | Browse folders and files in the tree, or switch to the full D3 force graph. |
+| Graph | Explore connected bubbles, then select a node to inspect its links and source. |
+| Tree | Browse folders, files and symbols one level at a time. |
+| Orbit | Rotate a map of up to 150 files. |
 | Dependencies | Walk outgoing relationships or find potential dependents of the selected node. |
 | Call paths | Follow statically inferred calls from a selected function or endpoint. |
 | Complexity | Rank indexed Python functions by branch estimate or relationship count. |
@@ -143,8 +157,7 @@ Choose **System**, **Light** or **Dark** from the header. The preference is save
 
 - **Overview** extracts the project description and documented setup commands. For GitHub imports, **Raw README** opens the source at the indexed commit when available.
 - **Interview prep** provides practice questions with source-backed talking points. **Copy practice notes** includes the source paths and line numbers.
-- In the **Code map**, select **Structure**, **Dependencies**, **Call paths**, or **Complexity**.
-- **Structure** opens one level of files and symbols at a time. Switch to **Full graph** to see connections across the repository. **Orbit** displays up to 150 files. Drag or use the arrow keys to rotate, then select a file to inspect its source.
+- In the **Code map**, use the [view menu](#map-views) to switch between **Graph**, **Tree**, **Orbit**, **Dependencies**, **Call paths** and **Complexity**. In Orbit, drag or use the arrow keys to rotate, then select a file to inspect its source.
 - **Review** compares two Git branches, tags, or commit SHAs and traces potential dependents from changed Python symbols. Open the Waypoint sample to try the bundled comparison, or compare a public GitHub project or the root of a local Git repository. Comparing another pair replaces the previous review. The review covers indexed source and does not run tests.
 - **Tour** walks through inferred calls from an indexed entry point, with a focused path and source preview at each stop.
 - **Interview rehearsal** presents one prompt at a time. Draft an answer, reveal the talking points and sources, then practice the follow-up. Review can start a rehearsal with a prompt about the selected change.
