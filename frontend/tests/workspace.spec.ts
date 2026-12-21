@@ -186,3 +186,21 @@ test('dark appearance and source notes pass automated WCAG A and AA checks', asy
     expect(results.violations.map(v => [v.id, v.nodes.map(n => [n.target, n.failureSummary])]), screen).toEqual([])
   }
 })
+
+test('the line reader explains React state and effects in the app itself', async ({ page }) => {
+  await button(page, 'Open local folder').click()
+  await page.getByLabel('Full folder path').fill(resolve('src'))
+  await button(page, 'Open repository').click()
+  await button(page, 'Code map').click()
+  await page.keyboard.press('/')
+  await page.getByRole('textbox', { name: 'Search files and symbols' }).fill('Appearance.tsx')
+  await page.locator('.search-result').first().click()
+  await button(page, 'Source').click()
+  await page.locator('.source-code .reader-row').filter({ hasText: 'useState(preference)' }).click()
+  const notes = page.locator('.line-detail')
+  await expect(notes).toContainText('React state')
+  await expect(notes).toContainText('setMode')
+  await button(page, 'Next line').click()
+  await expect(notes).toContainText('React effect')
+  await expect(notes).toContainText('before the browser repaints')
+})

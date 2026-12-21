@@ -43,7 +43,7 @@ Click **Read line by line** on the home screen to open the sample at a call insi
 
 The reader requests a window of up to 120 lines with `explain=true` on the existing source endpoint. [Line notes](../backend/repovision/explain.py) use Python syntax trees for successfully indexed files. The analysis considers enclosing definitions and multiline statements even when they begin before the visible window. Links come from the graph's source evidence. An inferred call can resolve differently at runtime.
 
-Other file types and unparsed lines use narrower **Reading hint** rules. Unrecognized syntax is marked as such. The reader neither runs the code nor sends source to a model.
+JavaScript, TypeScript and JSX use a [Lezer parser](../frontend/src/scriptNotes.ts) loaded locally on demand. It reads the displayed window to describe declarations, calls, JSX and common React hooks. Since partial code can omit surrounding definitions, these descriptions are labeled **Reading hint**. Other formats and unparsed lines use simpler rules, and unfamiliar syntax is marked as such. The reader neither runs the code nor sends source to a model.
 
 ### Finding the connections
 

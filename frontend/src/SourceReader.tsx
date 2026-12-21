@@ -80,10 +80,19 @@ export function ReaderDialog({ repoId, initial, close }: { repoId: string; initi
     if (source) return
     const request = new AbortController()
     const params = new URLSearchParams({ node: 'file:' + path, start: String(Math.max(1, line - 36)), limit: '120', explain: 'true' })
-    api<Window>('/repositories/' + repoId + '/source?' + params, undefined, request.signal).then(data => {
+    api<Window>('/repositories/' + repoId + '/source?' + params, undefined, request.signal).then(async data => {
       if (request.signal.aborted) return
       if (!data.notes?.[line - data.start]) throw new Error('No explanation is available for this line.')
-      setWindowData(data)
+      if (/\.(?:[cm]?js|jsx|tsx?)$/i.test(path)) {
+        try {
+          const { scriptNotes } = await import('./scriptNotes')
+          if (request.signal.aborted) return
+          scriptNotes(data).forEach((hint, index) => {
+            if (hint) Object.assign(data.notes[index], hint)
+          })
+        } catch { /* Basic hints stay available if the optional parser cannot load. */ }
+      }
+      if (!request.signal.aborted) setWindowData(data)
     }).catch(err => { if (!request.signal.aborted) setError(err.message) })
     return () => request.abort()
   }, [repoId, path, line, source, attempt])
