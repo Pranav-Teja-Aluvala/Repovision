@@ -87,6 +87,14 @@ def read_readme(path: str, source: str) -> tuple[list[dict], list[dict]]:
             if STOP_SECTIONS.match(section):
                 intro = False
             continue
+        # GitHub READMEs often put the project description in a centered
+        # paragraph with the logo and badges in adjacent HTML blocks.
+        if re.fullmatch(r"<p(?:\s+[^>]*)?>.+</p>", line, re.I):
+            finish()
+            line_start = line_number
+            paragraph.append(line)
+            finish()
+            continue
         if not line or line.startswith(("!", "[![", "<", "|")) or re.match(r"\[[^\]]+\]:", line):
             finish()
             continue
