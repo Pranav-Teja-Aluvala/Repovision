@@ -134,7 +134,7 @@ test('read a call, inspect its definition, and return to the same line offline',
   const requests: string[] = []
   page.on('request', request => requests.push(request.url()))
   await button(page, 'Inspect waypoint/routing.py').click()
-  await page.getByRole('button', { name: /^Explain line 9,/ }).click()
+  await page.getByRole('button', { name: /^Explain line 9\b/ }).click()
   const reader = page.getByRole('dialog', { name: 'Line by line' })
   await expect(reader.locator('.line-detail')).toContainText('origin')
   await reader.getByRole('button', { name: /^find_stop/ }).click()
@@ -152,4 +152,37 @@ test('read a call, inspect its definition, and return to the same line offline',
   await page.keyboard.press('Escape')
   await expect(reader).toHaveCount(0)
   expect(requests.filter(url => !url.startsWith('http://127.0.0.1:18765/'))).toEqual([])
+})
+
+test('appearance follows the OS, remembers overrides and applies in the reader', async ({ page }) => {
+  const html = page.locator('html')
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await expect(html).toHaveAttribute('data-theme', 'dark')
+  await button(page, 'Light theme').click()
+  await page.reload()
+  await expect(html).toHaveAttribute('data-theme', 'light')
+  await expect(button(page, 'Light theme')).toHaveAttribute('aria-pressed', 'true')
+  await button(page, 'Read line by line').click()
+  await expect(page.locator('.line-detail')).toContainText('find_stop')
+  await button(page, 'Close reader').click()
+  await button(page, 'Try demo').click()
+  await expect(html).toHaveAttribute('data-theme', 'light')
+  await button(page, 'Dark theme').click()
+  await page.emulateMedia({ colorScheme: 'light' })
+  await expect(html).toHaveAttribute('data-theme', 'dark')
+  await page.setViewportSize({ width: 360, height: 780 })
+  await page.getByRole('combobox', { name: 'Theme' }).selectOption('System')
+  await expect(html).toHaveAttribute('data-theme', 'light')
+})
+
+test('dark appearance and source notes pass automated WCAG A and AA checks', async ({ page }) => {
+  await button(page, 'Dark theme').click()
+  for (const screen of ['Welcome', 'Reader']) {
+    if (screen === 'Reader') {
+      await button(page, 'Read line by line').click()
+      await expect(page.locator('.line-detail')).toBeVisible()
+    }
+    const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
+    expect(results.violations.map(v => [v.id, v.nodes.map(n => [n.target, n.failureSummary])]), screen).toEqual([])
+  }
 })

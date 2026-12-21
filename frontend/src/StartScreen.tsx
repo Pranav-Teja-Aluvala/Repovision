@@ -1,52 +1,23 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { ArrowRight, ArrowUpRight, ChevronDown, CircleAlert, FolderOpen, GitBranch, Github, LoaderCircle, Play } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, ChevronDown, CircleAlert, FolderOpen, GitBranch, Github, LoaderCircle, Play, Network, GitCompare, AudioLines } from 'lucide-react'
 import { api, type Node, type Repository } from './model'
 import { RepositoryIssue } from './IssueState'
+import { ReaderDialog } from './SourceReader'
 import { Orbit } from './Orbit'
-import { randomSequence } from './orbitRenderer'
 import './welcome.css'
 
 const demos = [
-  { page: 'map', title: 'Code map', description: 'Explore files and dependencies.' },
-  { page: 'review', title: 'Change review', description: 'See what a change could affect.' },
-  { page: 'interview', title: 'Interview prep', description: 'Rehearse with real code examples.' },
+  { page: 'map', title: 'Code map', icon: Network, description: 'Explore connected files.' },
+  { page: 'review', title: 'Change review', icon: GitCompare, description: 'Compare two revisions.' },
+  { page: 'interview', title: 'Interview prep', icon: AudioLines, description: 'Explain a design decision.' },
 ] as const
 type Destination = 'overview' | typeof demos[number]['page']
-
-function Sky() {
-  const random = randomSequence(87)
-  return <svg className="sky" width="100%" height="100%" aria-hidden="true">
-    {Array.from({length: 310}, (_, i) => <circle key={i} cx={random() * 100 + '%'} cy={random() * 100 + '%'}
-      r={.42 + random() ** 3 * 1.05} fill={i % 2 ? '#9c99ff' : '#f9dcff'} opacity={random() ** 2 * .58 + .06}/>)}
-  </svg>
-}
-
-function DemoArt({ page }: { page: Destination }) {
-  const graph = [[40,40], [17,21], [14,58], [43,9], [68,25], [67,57], [44,70]]
-  return <svg className="demo-art" aria-hidden="true" width="76" height="76" viewBox="0 0 80 80" fill="none" stroke="currentColor">
-    {page === 'map' ? <>
-      <path d="M17 21 43 9 68 25 67 57 44 70 14 58Z" opacity=".5"/>
-      {graph.map(([x, y], i) => <g key={i}>
-        <path d={'M40 40L' + x + ' ' + y}/>
-        <circle cx={x} cy={y} r={i ? 3.2 : 7} fill="currentColor" className="lit"/>
-      </g>)}
-    </> : page === 'review' ? <>
-      <g strokeWidth="2" strokeLinecap="round">
-        <path d="M23 9V71M23 55C23 41 56 53 56 33V19"/>
-        <path d="M23 31C23 43 56 33 56 57V70" opacity=".55" strokeDasharray="3 4"/>
-      </g>
-      {[[23,18],[23,61],[56,22],[56,59]].map(([x,y],i) => <circle key={i} cx={x} cy={y} r="5" strokeWidth="2" fill="#102b37" className="lit"/>)}
-    </> : Array.from({ length: 19 }, (_, i) => {
-      const h = 3 + Math.abs(Math.cos(i * .79)) ** 2 * 27 * (1 - Math.abs(9 - i) / 10)
-      return <path key={i} d={'M' + (4 + i * 4) + ' ' + (40 - h) + 'v' + 2 * h} strokeLinecap="round" strokeWidth="2.2" className="lit"/>
-    })}
-  </svg>
-}
 
 export function StartScreen({ open, openLocal, previousError, recovery }: {
   open: (repo: Repository, destination?: Destination, file?: Node) => void
   openLocal: () => void; previousError: string; recovery?: { label: string; run: () => void }
 }) {
+  const [reading, setReading] = useState(false)
   const [url, setUrl] = useState('')
   const [ref, setRef] = useState('')
   const [revision, setRevision] = useState(false)
@@ -78,6 +49,9 @@ export function StartScreen({ open, openLocal, previousError, recovery }: {
     }
   }
 
+  const planner = sample?.nodes.find(node => node.name === 'plan_route')
+  const firstCall = sample?.edges.find(edge => edge.source === planner?.id && edge.kind === 'calls')?.evidence[0]
+
   function showRevision() {
     setRevision(true)
     requestAnimationFrame(() => document.getElementById('welcome-revision')?.focus())
@@ -85,11 +59,10 @@ export function StartScreen({ open, openLocal, previousError, recovery }: {
 
   return <main className="reading-view welcome-view" aria-labelledby="welcome-title">
     <div className="welcome-content">
-      <Sky/>
       <div className="welcome-hero">
         <div className="welcome-copy">
-          <h1 id="welcome-title">Your codebase,<br/><span>visualized.</span></h1>
-          <p>Map dependencies, trace calls, and review changes in a public GitHub repository or local folder.</p>
+          <h1 id="welcome-title">Explore your<br/>codebase.</h1>
+          <p>Trace a call across files, review a commit, or read the source one line at a time.</p>
           <form className="welcome-form" onSubmit={event => openIndex(event)}>
             <div className="welcome-input">
               <Github size={22} aria-hidden="true"/>
@@ -121,10 +94,14 @@ export function StartScreen({ open, openLocal, previousError, recovery }: {
         <Orbit variant="welcome" repo={sample} disabled={Boolean(busy)} select={file => openIndex(undefined, 'map', file)}/>
       </div>
       <section className="welcome-guide" aria-label="Try features with the Waypoint sample">
-        {demos.map(({ page, title, description }) => <button key={page} disabled={Boolean(busy)}
+        <header><h2>Try it with Waypoint</h2>
+          {firstCall && <button className="text-button" disabled={Boolean(busy)} onClick={() => setReading(true)}>Read line by line <ArrowUpRight size={15}/></button>}
+        </header>
+        {sample && firstCall && reading && <ReaderDialog repoId={sample.id} initial={firstCall} close={() => setReading(false)}/>}
+        {demos.map(({ page, title, description, icon: Icon }) => <button key={page} disabled={Boolean(busy)}
           onClick={() => openIndex(undefined, page)} title={'Open ' + title + ' with the Waypoint sample'}>
-          <DemoArt page={page}/>
-          <span><strong>{title} <ArrowUpRight size={16}/></strong><small>{description}</small></span>
+          <Icon className="demo-art" size={24} strokeWidth={1.7}/>
+          <span><strong>{title}</strong><small>{description}</small></span><ArrowUpRight size={17}/>
         </button>)}
       </section>
     </div>

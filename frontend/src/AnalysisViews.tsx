@@ -21,8 +21,8 @@ export function Thermal({ data, select }: { data: Repository; select: (id: strin
     {!functions.length && <p className="muted">No indexed Python functions.</p>}
     <div className="heat-grid">{functions.slice(0, 260).map(({ node, [sort]: value }) => {
       const level = Math.round(184 + value / max * 180)
-      return <button key={node.id} style={{ borderColor: 'hsl(' + level + ' 65% 59% / .5)', background: 'hsl(' + level + ' 46% 16%)' }} title={locationOf(node)} onClick={() => select(node.id)}>
-        <strong style={{ color: 'hsl(' + level + ' 92% 80%)' }}>{value}</strong><span>{node.qualified}</span><small>{node.path}</small>
+      return <button key={node.id} style={{ borderColor: 'hsl(' + level + ' 65% 59% / .5)', background: `light-dark(hsl(${level} 83% 95%), hsl(${level} 46% 16%))` }} title={locationOf(node)} onClick={() => select(node.id)}>
+        <strong style={{ color: `light-dark(hsl(${level} 75% 25%), hsl(${level} 92% 80%))` }}>{value}</strong><span>{node.qualified}</span><small>{node.path}</small>
       </button>
     })}</div>
     {functions.length > 260 && <p className="muted">Showing the 260 highest-scoring functions.</p>}

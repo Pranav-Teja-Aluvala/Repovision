@@ -41,7 +41,7 @@ test('GitHub activity survives a rate limit and opens the exact commit pair', as
   })
   await page.goto('/')
   await page.locator('#welcome-url').fill('example/demo')
-  await page.getByRole('button', { name: 'Revision' }).click()
+  await page.getByRole('button', { name: 'Revision', exact: true }).click()
   await page.locator('#welcome-revision').fill('main')
   await page.getByRole('button', { name: 'Explore', exact: true }).click()
   await expect(page.getByText('Try again soon.', { exact: false })).toBeVisible()

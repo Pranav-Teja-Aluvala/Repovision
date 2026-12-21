@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { ArrowLeft, ArrowUpRight, BookOpen, ChevronDown, ChevronUp, FileCode2, X } from 'lucide-react'
 import { api, type Source } from './model'
 import './reader.css'
@@ -32,10 +33,10 @@ function Lines({ source, line, select, preview = false }: {
   return source.lines.map((text, index) => {
     const n = source.start + index
     return <button key={n} type="button" className={'reader-row' + (n === line ? ' source-highlight' : '')}
-      title={'Explain line ' + n} aria-label={'Explain line ' + n + (text ? ', ' + text.slice(0, 140) : '')}
+      title={'Explain line ' + n}
       aria-current={line === n ? 'location' : undefined} tabIndex={preview || line === n ? 0 : -1}
       onClick={() => { if (window.getSelection()?.isCollapsed !== false) select(n) }}>
-      <i>{n}</i><Code text={text} python={python}/>
+      <i><span className="screen-reader">Explain line </span>{n} </i><Code text={text} python={python}/>
     </button>
   })
 }
@@ -55,7 +56,7 @@ export function SourceReader({ repoId, source, highlight, inspector, wrap }: {
   </>
 }
 
-function ReaderDialog({ repoId, initial, close }: { repoId: string; initial: Location; close: () => void }) {
+export function ReaderDialog({ repoId, initial, close }: { repoId: string; initial: Location; close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const [position, setPosition] = useState(initial)
@@ -103,7 +104,7 @@ function ReaderDialog({ repoId, initial, close }: { repoId: string; initial: Loc
     setPosition({ line: link.line, path: link.path })
   }
 
-  return <dialog className="reader-dialog" aria-label="Line by line" ref={dialog} onCancel={close}
+  return createPortal(<dialog className="reader-dialog" aria-label="Line by line" ref={dialog} onCancel={close}
     onClick={event => { if (event.target === dialog.current) close() }}
     onKeyDown={event => {
       event.stopPropagation()
@@ -151,5 +152,5 @@ function ReaderDialog({ repoId, initial, close }: { repoId: string; initial: Loc
         </section>
       </> : <p role="status">{error || 'Reading source…'} {error && <button className="text-button" onClick={() => setAttempt(attempt + 1)}>Try again</button>}</p>}
     </div>
-  </dialog>
+  </dialog>, document.body)
 }

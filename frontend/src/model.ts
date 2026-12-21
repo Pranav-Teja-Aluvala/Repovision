@@ -36,15 +36,15 @@ export type Answer = { answer: string; citations: Record<string, Evidence>; even
 export type Model = { ready: boolean; running: boolean; model: string }
 
 export const kinds: Record<Kind, { label: string; color: string }> = {
-  repository: { label: 'Repository', color: '#b09aff' },
-  directory: { label: 'Directory', color: '#6cc6ff' },
-  file: { label: 'File', color: '#90acff' },
-  config: { label: 'Config', color: '#fabb84' },
-  class: { label: 'Class', color: '#fcd775' },
-  function: { label: 'Function', color: '#6de7c8' },
-  method: { label: 'Method', color: '#99e89a' },
-  endpoint: { label: 'Endpoint', color: '#ff98d9' },
-  external: { label: 'External', color: '#c4b3e6' },
+  repository: { label: 'Repository', color: 'light-dark(#5d46bb, #b09aff)' },
+  directory: { label: 'Directory', color: 'light-dark(#0065a2, #6cc6ff)' },
+  file: { label: 'File', color: 'light-dark(#1a55b1, #90acff)' },
+  config: { label: 'Config', color: 'light-dark(#934900, #fabb84)' },
+  class: { label: 'Class', color: 'light-dark(#815100, #fcd775)' },
+  function: { label: 'Function', color: 'light-dark(#036659, #6de7c8)' },
+  method: { label: 'Method', color: 'light-dark(#267020, #99e89a)' },
+  endpoint: { label: 'Endpoint', color: 'light-dark(#aa2674, #ff98d9)' },
+  external: { label: 'External', color: 'light-dark(#75488a, #c4b3e6)' },
 }
 
 export function locationOf(node: Node) {

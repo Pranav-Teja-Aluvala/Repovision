@@ -19,6 +19,7 @@ import { PageNotFound } from './IssueState'
 import { AIWorkspace } from './AIWorkspace'
 import { getBriefing, Interview, Overview } from './Briefing'
 import { api, ApiError, indexExpiredEvent, kinds, type AIBrief, type Briefing, type CloudProvider, type Detail, type Evidence, type Kind, type Mode, type Neighborhood, type Node, type Repository, type Source } from './model'
+import { Appearance } from './Appearance'
 import './style.css'
 
 const modes = {
@@ -211,7 +212,7 @@ function App() {
     const narrow = window.matchMedia('(max-width: 830px)')
     const resize = () => {
       setShowExplorer(!narrow.matches)
-      setShowInspector(window.innerWidth >= 1140)
+      setShowInspector(window.innerWidth >= 1140 || Boolean(document.querySelector('.reader-dialog[open]')))
     }
     narrow.addEventListener('change', resize)
     return () => narrow.removeEventListener('change', resize)
@@ -338,14 +339,14 @@ function App() {
         {data && <button onClick={() => navigate('overview')}>Resume <ArrowRight size={15}/></button>}
         <a href="https://github.com/Pranav-Teja-Aluvala/Repovision/blob/main/docs/architecture.md" target="_blank" rel="noreferrer"><BookOpen size={17}/> Docs</a>
         <a href="https://github.com/Pranav-Teja-Aluvala/Repovision" target="_blank" rel="noreferrer"><Github size={17}/> GitHub <ArrowUpRight size={14}/></a>
-        <span><i className="indicator"/> Local workspace</span>
+        <Appearance/>
       </nav> : <nav className="main-nav" aria-label="Main navigation">
         {(Object.keys(sections) as Section[]).map(item => {
           const Icon = sections[item].icon
           return <button key={item} aria-label={sections[item].name} title={sections[item].name} aria-current={item === section ? 'page' : undefined} className={item === section ? 'active' : ''} onClick={() => navigate(item)}><Icon size={17}/><span>{sections[item].name}</span></button>
         })}
       </nav>}
-      {!home && <div className="top-actions"><button className="button primary" aria-label="Open repo" title="Open another repository" onClick={() => setImporting('github')}><FolderOpen size={17}/><span>Open repo</span></button></div>}
+      {!home && <div className="top-actions"><Appearance/><button className="button primary" aria-label="Open repo" title="Open another repository" onClick={() => setImporting('github')}><FolderOpen size={17}/><span>Open repo</span></button></div>}
     </header>
 
     {home ? (restoreId || reopening

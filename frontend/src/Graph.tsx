@@ -249,7 +249,7 @@ export function Graph({ data, selection, onSelect, visible, relations, zoomTo, r
   return <div className="graph-view">
     <svg ref={svg} className="graph-svg" viewBox={'0 0 ' + viewWidth + ' ' + viewHeight} aria-label="Interactive repository graph">
       <defs>
-        <marker id="trace-arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#bdaaff" /></marker>
+        <marker id="trace-arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="var(--accent)" /></marker>
         <pattern id="dot-grid" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".85" fill="#837cae" opacity=".66" /></pattern>
       </defs>
       <rect width={viewWidth} height={viewHeight} fill="url(#dot-grid)" opacity=".52" />
@@ -276,7 +276,7 @@ export function Graph({ data, selection, onSelect, visible, relations, zoomTo, r
             : 'M ' + a.x + ' ' + a.y + ' Q ' + bend + ' ' + midY + ' ' + endX + ' ' + endY
           return <path key={edge.id} d={d} fill="none" markerEnd={highlighted ? 'url(#trace-arrow)' : undefined}
             className={highlighted && edge.status === 'inferred' ? 'traced-link' : undefined}
-            stroke={highlighted ? '#bdaaff' : active || highlight ? '#83deff' : structural ? '#9691c0' : '#87b9ee'}
+            stroke={highlighted ? 'var(--accent)' : active || highlight ? 'var(--accent)' : structural ? 'var(--muted)' : 'var(--accent)'}
             strokeWidth={diagram ? 2.4 : active || highlight ? 1.9 : 1} opacity={active || highlight ? .95 : structural ? .55 : .38}
             strokeDasharray={edge.status === 'inferred' ? '4 5' : undefined} />
         })}
@@ -290,16 +290,16 @@ export function Graph({ data, selection, onSelect, visible, relations, zoomTo, r
           return <g key={point.id} data-id={point.id} className="graph-node" transform={'translate(' + x + ' ' + y + ')'} role="button" tabIndex={0} aria-label={point.name + ' ' + kinds[point.kind].label} aria-pressed={selected} onMouseEnter={() => setHover(point.id)} onMouseLeave={() => setHover('')} onClick={() => onSelect(point.id)} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onSelect(point.id) } }}>
             <title>{point.qualified + (point.path ? ' · ' + point.path : '')}</title>
             {diagram ? <>
-              <rect x="-107" y="-33" width="214" height="66" rx="13" fill="#151528" stroke={color} strokeOpacity={active ? 1 : .52}
-                strokeWidth={active ? 2 : 1.4} style={active ? { filter: 'drop-shadow(0 0 10px ' + color + '54)' } : undefined}/>
+              <rect x="-107" y="-33" width="214" height="66" rx="13" fill="var(--surface)" stroke={color} strokeOpacity={active ? 1 : .52}
+                strokeWidth={active ? 2 : 1.4} style={active ? { filter: 'drop-shadow(0 3px 7px #0053ae30)' } : undefined}/>
               <path d={shape(point)} transform="translate(-82 0)" fill={color} fillOpacity=".46" stroke={color} strokeWidth={1.8}/>
-              <text x="-61" y="16" fill="#f3f1ff" fontSize={17} fontWeight={620}>{point.name.length > 16 ? point.name.slice(0, 14) + '…' : point.name}{' '}</text>
+              <text x="-61" y="16" fill="var(--ink)" fontSize={17} fontWeight={620}>{point.name.length > 16 ? point.name.slice(0, 14) + '…' : point.name}{' '}</text>
               <text x="-61" y="-7" fill={color} fontSize={14} fontWeight={590}>{kinds[point.kind].label}</text>
             </> : <>
             {active && <circle r={point.radius + 9} fill={color} fillOpacity=".12" stroke={color} strokeOpacity=".46" strokeDasharray={selected ? '2 2' : undefined} />}
             <circle r={Math.max(12, point.radius)} fill="transparent" />
             <path d={shape(point)} style={active ? { filter: 'drop-shadow(0 0 6px ' + color + ')' } : undefined} fill={color} fillOpacity={selected ? 1 : point.kind === 'function' || point.kind === 'method' ? .72 : .22} stroke={color} strokeWidth={selected ? 1.65 : 1.12} />
-            {showLabel && <text className={'node-label' + (active ? ' current' : '')} y={point.radius + 15} textAnchor="middle" fill={active ? color : '#dfdef2'}>{label}</text>}
+            {showLabel && <text className={'node-label' + (active ? ' current' : '')} y={point.radius + 15} textAnchor="middle" fill={active ? color : 'var(--text)'}>{label}</text>}
             </>}
           </g>
         })}
