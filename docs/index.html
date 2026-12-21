@@ -47,7 +47,8 @@
       article { grid-template-columns: 1fr; gap: 2rem; padding-block: 1.5rem 2.5rem; }
       nav, .actions { gap: .8rem; font-size: .88rem; }
       .brand { font-size: 1.07rem; gap: .4rem; }
-      button { font-size: .79rem; }
+      button { font-size: .79rem; padding-inline: .58rem; }
+      .choices { border-radius: 16px; }
     }
   </style>
 </head>
@@ -68,11 +69,16 @@
     </header>
     <section aria-label="Waypoint sample screenshots">
       <div class="choices" role="group" aria-label="Choose a preview">
-        <button aria-pressed="true">Orbit</button>
+        <button aria-pressed="true">Graph</button>
+        <button aria-pressed="false">Orbit</button>
         <button aria-pressed="false">Line reader</button>
         <button aria-pressed="false">Call paths</button>
       </div>
       <figure>
+        <a href="assets/bubble-map.jpg"><img width="1440" height="900" src="assets/bubble-map.jpg" alt="Waypoint files grouped with their related symbols in the interactive graph"></a>
+        <figcaption>Drag a file to move its symbols. Select a bubble, then choose one or two steps in Advanced to focus on its neighbors.</figcaption>
+      </figure>
+      <figure hidden>
         <a href="assets/repovision.jpg"><img width="1440" height="900" src="assets/repovision.jpg" alt="The Orbit view in light mode with five labeled Waypoint files"></a>
         <figcaption>Rotate the map and select a file to open its source.</figcaption>
       </figure>
