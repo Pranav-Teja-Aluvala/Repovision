@@ -2,10 +2,10 @@ import '@fontsource-variable/inter/wght.css'
 import brandMark from './assets/repovision-mark.svg?no-inline'
 import { useEffect, useMemo, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BookOpen, ChevronDown, CircleAlert, FileText, Flame, FolderOpen, GitBranch, GraduationCap, Layers3, LoaderCircle, MessageCircle, Network, PanelLeft, PanelRight, Route, Search, SlidersHorizontal, Waypoints } from 'lucide-react'
+import { BookOpen, CircleAlert, FolderOpen, GitBranch, GraduationCap, LoaderCircle, MessageCircle, Network, Route } from 'lucide-react'
 import { Graph } from './Graph'
 import { Orbit } from './Orbit'
-import { Orbit as OrbitIcon, ArrowUpRight, Github, ArrowRight } from 'lucide-react'
+import { ArrowUpRight, Github, ArrowRight } from 'lucide-react'
 import { Review } from './Review'
 import type { Commit, ReviewCommit } from './GitHubActivity'
 import { Tour } from './Tour'
@@ -22,12 +22,10 @@ import { api, ApiError, indexExpiredEvent, kinds, type AIBrief, type Briefing, t
 import { Appearance } from './Appearance'
 import './style.css'
 
-const modes = {
-  atlas: { name: 'Structure', title: 'Repository structure', icon: Network, description: 'Open a folder or file to see what it contains.' },
-  xray: { name: 'Dependencies', title: 'Dependencies', icon: Waypoints, description: 'See what the selected symbol uses or what could be affected by a change.' },
-  trace: { name: 'Call paths', title: 'Call paths', icon: Route, description: 'Follow possible calls from a selected function or API route.' },
-  thermal: { name: 'Complexity', title: 'Function complexity', icon: Flame, description: 'Compare Python functions by branch count or connections.' },
-}
+import { MapToolbar, type Layout, type View } from './MapToolbar'
+import { BubbleMap } from './BubbleMap'
+import { defaults, initialOptions } from './bubbles'
+import './map.css'
 
 const sections = {
   overview: { name: 'Overview', icon: BookOpen },
@@ -79,12 +77,13 @@ function App() {
   const [section, setSection] = useState(sectionFromUrl)
   const [selected, setSelected] = useState('repository')
   const [mode, setMode] = useState<Mode>('atlas')
-  const [layout, setLayout] = useState<'tree' | 'graph' | 'orbit'>('tree')
+  const [layout, setLayout] = useState<Layout>('graph')
+  const [options, configure] = useState(defaults)
+  const [zen, setZen] = useState(false)
   const [tab, setTab] = useState<'details' | 'source' | 'history'>('details')
-  const [showExplorer, setShowExplorer] = useState(() => window.innerWidth >= 840)
-  const [showInspector, setShowInspector] = useState(() => window.innerWidth >= 1140)
+  const [showExplorer, setShowExplorer] = useState(false)
+  const [showInspector, setShowInspector] = useState(false)
   const [importing, setImporting] = useState<'github' | 'local' | false>(false)
-  const [filterOpen, setFilterOpen] = useState(false)
   const [visible, setVisible] = useState(() => new Set(kindList))
   const [relations, setRelations] = useState(true)
   const [focus, setFocus] = useState(true)
@@ -103,7 +102,6 @@ function App() {
 
   function navigate(next: Section | 'home') {
     setSection(next)
-    setFilterOpen(false)
     if (window.location.hash !== '#' + next) window.location.hash = next
   }
 
@@ -117,7 +115,11 @@ function App() {
     setData(repo)
     setSelected(initialSelection(repo))
     setMode('atlas')
-    setLayout('tree')
+    setLayout('graph')
+    setShowExplorer(false)
+    setShowInspector(false)
+    configure(initialOptions(repo))
+    setZen(false)
     setTab('details')
     setVisible(new Set(kindList))
     setRelations(true)
@@ -202,17 +204,20 @@ function App() {
         event.preventDefault()
         openSearch()
       }
-      if (event.key === 'Escape') setFilterOpen(false)
+      if (event.key === 'Escape' && section === 'map') {
+        if (zen) setZen(false)
+        else if (showInspector) setShowInspector(false)
+        else setShowExplorer(false)
+      }
     }
     document.addEventListener('keydown', key)
     return () => document.removeEventListener('keydown', key)
-  }, [importing, data, section])
+  }, [importing, data, section, zen, showInspector])
 
   useEffect(() => {
     const narrow = window.matchMedia('(max-width: 830px)')
     const resize = () => {
-      setShowExplorer(!narrow.matches)
-      setShowInspector(window.innerWidth >= 1140 || Boolean(document.querySelector('.reader-dialog[open]')))
+      if (narrow.matches) setShowExplorer(false)
     }
     narrow.addEventListener('change', resize)
     return () => narrow.removeEventListener('change', resize)
@@ -228,7 +233,7 @@ function App() {
   function openSearch() {
     navigate('map')
     setShowExplorer(true)
-    if (window.innerWidth <= 830) setShowInspector(false)
+    setShowInspector(false)
     requestAnimationFrame(() => document.getElementById('symbol-search')?.focus())
   }
 
@@ -275,21 +280,23 @@ function App() {
     setHighlightLine(undefined)
     setTab('details')
     setShowInspector(true)
-    if (window.innerWidth <= 830) setShowExplorer(false)
+    setShowExplorer(false)
     if (zoom && data) {
       const targetKind = data.nodes.find(node => node.id === id)?.kind
-      if (targetKind) setVisible(current => new Set([...current, targetKind]))
+      if (targetKind === 'external') configure(prev => ({ ...prev, packages: true, files: false }))
+      else if (targetKind && ['class','function','method','endpoint'].includes(targetKind) && options.files) {
+        configure(prev => ({ ...prev, files: false }))
+      }
+      if (targetKind && !visible.has(targetKind)) setVisible(current => new Set([...current, targetKind]))
       setZoomTo(current => current + 1)
     }
   }
 
   function switchMode(next: Mode) {
     setMode(next)
-    setFilterOpen(false)
     if (next === 'xray' || next === 'trace') {
       setRelations(true)
-      setShowInspector(true)
-      if (window.innerWidth <= 830) setShowExplorer(false)
+      setShowExplorer(false)
       setTab('details')
     }
   }
@@ -311,7 +318,6 @@ function App() {
     setTab('source')
   }
 
-  const hasPython = (data?.stats.python_files ?? 0) > 0
   const generated = data ? generatedByRepo[data.id] : undefined
   function inspectFile(file: Node) {
     setSelected(file.id)
@@ -321,19 +327,26 @@ function App() {
     setShowInspector(true)
     setStartLine(undefined)
     setHighlightLine(undefined)
-    if (window.innerWidth < 1000) setShowExplorer(false)
+    setShowExplorer(false)
     navigate('map')
   }
 
   const home = !data || section === 'home'
   const showTree = mode === 'atlas' && layout === 'tree'
   const showOrbit = mode === 'atlas' && layout === 'orbit'
-  const workspaceMode = modes[mode]
-  const WorkspaceIcon = workspaceMode.icon
+  const showBubbles = mode === 'atlas' && layout === 'graph'
+  function changeView(view: View) {
+    setShowExplorer(false)
+    setShowInspector(false)
+    if (view === 'graph' || view === 'tree' || view === 'orbit') {
+      setMode('atlas')
+      setLayout(view)
+    } else switchMode(view)
+  }
   const reachLabel = mode === 'trace' ? 'Possible calls' : direction === 'incoming' ? 'Potential dependents' : 'Dependencies'
 
   return <div className={'app-shell ' + (home ? 'unopened' : 'section-' + section)}>
-    <header className="topbar">
+    {(!zen || home || section !== 'map') && <header className="topbar">
       <button className="brand" onClick={() => home ? document.getElementById('welcome-url')?.focus() : navigate('home')} aria-label="Repovision home"><img className="brand-mark" src={brandMark} alt="" width={35} height={35}/><span className="brand-copy"><strong>Repovision</strong></span></button>
       {home ? <nav className="welcome-nav" aria-label="Repovision links">
         {data && <button onClick={() => navigate('overview')}>Resume <ArrowRight size={15}/></button>}
@@ -347,7 +360,7 @@ function App() {
         })}
       </nav>}
       {!home && <div className="top-actions"><Appearance/><button className="button primary" aria-label="Open repo" title="Open another repository" onClick={() => setImporting('github')}><FolderOpen size={17}/><span>Open repo</span></button></div>}
-    </header>
+    </header>}
 
     {home ? (restoreId || reopening
       ? <main className="loading-screen"><LoaderCircle className="spin" size={28}/><p>Reopening repository…</p></main>
@@ -355,7 +368,6 @@ function App() {
           loadIndex(repo)
           if (file) inspectFile(file)
           else {
-            if (destination === 'map') setLayout('orbit')
             navigate(destination)
           }
         }} openLocal={() => setImporting('local')} previousError={initialError}
@@ -375,54 +387,19 @@ function App() {
       <AIWorkspace key={data.id} repo={data} selected={selected} briefing={briefing} generated={generated}
         providerKeys={providerKeys} setProviderKey={(provider, key) => setProviderKeys(current => ({ ...current, [provider]: key }))} onBrief={value => setGeneratedByRepo(current => ({ ...current, [data.id]: value }))}
         openSource={openCitation} openOverview={() => navigate('overview')} openInterview={() => navigate('interview')}/>
-    ) : <>
-      <div className="workspace-bar">
-        <div className="map-repo" title={data.repository.origin}><GitBranch size={16}/><strong>{data.repository.name}</strong></div>
-        <nav className="view-tabs" aria-label="Code map views">
-          {(Object.keys(modes) as Mode[]).map(item => {
-            const Icon = modes[item].icon
-            return <button className={item === mode ? 'active' : ''} key={item} aria-pressed={item === mode} disabled={!hasPython && item !== 'atlas'} title={!hasPython && item !== 'atlas' ? 'Python analysis is required' : undefined} onClick={() => switchMode(item)}><Icon size={16}/>{modes[item].name}</button>
-          })}
-        </nav>
-        <div className="panel-actions">
-          <button className="icon-button panel-button search-action" title="Search files and symbols (/)" onClick={openSearch}><Search size={16}/><span>Search code</span></button>
-          <button className={'icon-button panel-button' + (showExplorer ? ' chosen' : '')} title="Show or hide the file explorer" aria-label="Files" aria-pressed={showExplorer} onClick={() => {
-            if (!showExplorer && window.innerWidth <= 830) setShowInspector(false)
-            setShowExplorer(open => !open)
-          }}><PanelLeft size={17}/><span>Files</span></button>
-          <button className={'icon-button panel-button' + (showInspector ? ' chosen' : '')} title="Show or hide selected node details" aria-label="Details" aria-pressed={showInspector} onClick={() => {
-            if (!showInspector && window.innerWidth <= 830) setShowExplorer(false)
-            setShowInspector(open => !open)
-          }}><PanelRight size={17}/><span>Details</span></button>
-        </div>
-      </div>
-
+    ) : <div className={'map-stage' + (showBubbles ? ' on-graph' : '')}>
+      <MapToolbar repo={data} view={mode === 'atlas' ? layout : mode} change={changeView} search={openSearch}
+        files={showExplorer} details={showInspector} zen={zen} options={options} configure={configure}
+        visible={visible} setVisible={setVisible} relations={relations} setRelations={setRelations}
+        selection={node?.name ?? data.repository.name} showCycles={() => choose('repository', true)}
+        toggle={panel => {
+          if (panel === 'files') { setShowExplorer(!showExplorer); setShowInspector(false) }
+          if (panel === 'details') { setShowInspector(!showInspector); setShowExplorer(false) }
+          if (panel === 'zen') { setZen(!zen); setShowInspector(false); setShowExplorer(false) }
+        }}/>
       <div className="workspace">
         <Explorer key={data.id} data={data} active={selected} choose={id => choose(id, true)} hidden={!showExplorer}/>
         <main className="canvas-column">
-          <div className="canvas-header">
-            <div className="canvas-title"><div className="view-icon"><WorkspaceIcon size={21}/></div><div><h1>{workspaceMode.title}</h1><p>{showOrbit ? 'Select a file to see its source. Lines connect related files.' : hasPython ? workspaceMode.description : 'Browse indexed files. Dependency and call analysis supports Python.'}</p></div></div>
-            {mode !== 'thermal' && !showOrbit && <div className="filter-wrap">
-              <button className={'button secondary filter-button' + (filterOpen ? ' chosen' : '')} aria-expanded={filterOpen} onClick={() => setFilterOpen(open => !open)}><SlidersHorizontal size={15}/><span>Filters</span><ChevronDown size={14}/></button>
-              {filterOpen && <div className="filter-menu">
-                <div className="filter-heading">Node types <button className="text-button" onClick={() => setVisible(new Set(kindList))}>Reset</button></div>
-                {kindList.map(kind => <label key={kind}><input type="checkbox" checked={visible.has(kind)} onChange={() => setVisible(current => {
-                  const next = new Set(current)
-                  if (next.has(kind)) next.delete(kind)
-                  else next.add(kind)
-                  return next
-                })}/><span className="legend-dot" style={{ backgroundColor: kinds[kind].color }}/>{kinds[kind].label}<small>{data.stats.kinds[kind] ?? 0}</small></label>)}
-                {!showTree && <label className="filter-edge"><input type="checkbox" checked={relations} onChange={event => setRelations(event.target.checked)}/> Dependency edges</label>}
-              </div>}
-            </div>}
-          </div>
-          {mode === 'atlas' && <div className="structure-layout-bar">
-            <div className="segmented" role="group" aria-label="Map layout">
-              <button className={showTree ? 'active' : ''} aria-pressed={showTree} onClick={() => setLayout('tree')}><Layers3 size={14}/> Tree</button>
-              <button className={layout === 'graph' ? 'active' : ''} aria-pressed={layout === 'graph'} onClick={() => setLayout('graph')}><Network size={14}/> Full graph</button>
-              <button className={showOrbit ? 'active' : ''} aria-pressed={showOrbit} onClick={() => { setFilterOpen(false); setLayout('orbit') }}><OrbitIcon size={14}/> Orbit</button>
-            </div>
-          </div>}
           {analyzing && <div className="analysis-bar">
             {mode === 'xray' && <div className="segmented"><button className={direction === 'outgoing' ? 'active' : ''} onClick={() => setDirection('outgoing')}>What it uses</button><button className={direction === 'incoming' ? 'active' : ''} onClick={() => setDirection('incoming')}>What might break</button></div>}
             <label>Depth <select value={depth} onChange={event => setDepth(Number(event.target.value))}>{[1, 2, 3, 4, 5, 6].map(n => <option key={n}>{n}</option>)}</select></label>
@@ -433,18 +410,10 @@ function App() {
             <CircleAlert size={16}/>{analysisError} <button className="text-button" onClick={retryMap}>Retry analysis</button>
           </div>}
           {mode === 'atlas' && <StructureMap key={data.id} data={data} selected={selected} zoomTo={zoomTo} visible={visible} openDetails={choose} hidden={!showTree}/>}
-          {showOrbit ? <Orbit variant="map" repo={data} selected={node} select={inspectFile}/> : mode === 'thermal' ? <Thermal data={data} select={choose}/> : !showTree && (!analyzing || showingAnalysis) && <>
+          {showBubbles ? <BubbleMap key={data.id} data={data} visible={visible} options={options} selection={selected}
+            active={showInspector || options.steps > 0} inspect={choose} relations={relations} zoomTo={zoomTo}/>
+            : showOrbit ? <Orbit variant="map" repo={data} selected={node} select={inspectFile}/> : mode === 'thermal' ? <Thermal data={data} select={choose}/> : !showTree && (!analyzing || showingAnalysis) && <>
             <Graph key={data.id} data={data} selection={selected} onSelect={choose} visible={visible} relations={relations} zoomTo={zoomTo} reach={analyzing ? showingAnalysis : undefined} focus={focus}/>
-            <div className="legend">
-              <Layers3 size={17}/>
-              {(['repository', 'directory', 'file', 'class', 'function', 'endpoint'] as Kind[]).filter(kind => (data.stats.kinds[kind] ?? 0) > 0).map(kind => <button className={visible.has(kind) ? '' : 'off'} aria-pressed={visible.has(kind)} title={'Toggle ' + kinds[kind].label + ' nodes'} onClick={() => setVisible(current => {
-                const next = new Set(current)
-                if (next.has(kind)) next.delete(kind)
-                else next.add(kind)
-                return next
-              })} key={kind}><span className="legend-dot" style={{ backgroundColor: kinds[kind].color }}/>{kinds[kind].label}</button>)}
-              <span className="legend-inferred"><i/> Inferred link</span>
-            </div>
           </>}
         </main>
         {showInspector && node && <Inspector key={node.id} data={data} node={node}
@@ -454,16 +423,7 @@ function App() {
           setTab={setTab} showSource={setStartLine} openSourceLine={openSourceLine} retry={retryMap} select={choose} review={reviewCommit}
           close={() => setShowInspector(false)} impact={() => { setDirection('incoming'); switchMode('xray') }} trace={() => switchMode('trace')}/>}
       </div>
-
-      <footer className="statusbar">
-        <span className="index-status"><span className="indicator"/> Index ready</span>
-        <span><FileText size={14}/> {data.stats.files.toLocaleString()} files</span>
-        <span>{data.stats.symbols.toLocaleString()} Python symbols</span>
-        {data.stats.cycles > 0 && <button onClick={() => choose('repository', true)} className="status-cycle">{data.stats.cycles} import {data.stats.cycles === 1 ? 'cycle' : 'cycles'}</button>}
-        {data.warnings.length > 0 && <details className="warnings"><summary><CircleAlert size={15}/> {data.warnings.length} index {data.warnings.length === 1 ? 'warning' : 'warnings'}</summary><ul>{data.warnings.map(warning => <li key={warning}>{warning}</li>)}</ul></details>}
-        <span className="status-right">Static analysis</span>
-      </footer>
-    </>}
+    </div>}
     {importing && <ImportDialog initialSource={importing} close={() => setImporting(false)} onOpen={repo => loadIndex(repo, true)}/>}
   </div>
 }
