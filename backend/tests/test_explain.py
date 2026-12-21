@@ -1,0 +1,58 @@
+"""Line notes are local to the indexed snapshot, including review revisions."""
+from fastapi.testclient import TestClient
+
+from repovision import api
+from repovision.explain import annotate
+from repovision.graph import CodeGraph
+from repovision.ingest import Snapshot
+
+
+def test_source_notes_are_optional_and_point_to_the_actual_definition():
+    with TestClient(api.app, base_url="http://localhost") as client:
+        client.get("/api/repositories/sample").raise_for_status()
+        url = "/api/repositories/sample/source"
+        query = {"node": "file:waypoint/routing.py", "start": 7, "limit": 7}
+        assert "notes" not in client.get(url, params=query).json()
+        window = client.get(url, params=dict(query, explain=True)).json()
+        notes = window["notes"]
+        assert len(notes) == len(window["lines"]) == 7
+        assert notes[0]["label"] == "Definition"
+        assert notes[1]["label"] == "Docstring"
+        assert notes[2]["scope"] == "plan_route"
+        assert "find_stop" in notes[2]["text"] and "origin" in notes[2]["text"]
+        link = notes[2]["links"][0]
+        assert link["path"] == "waypoint/catalog.py"
+        target = client.get(url, params={"node": "file:" + link["path"], "start": link["line"]}).json()
+        assert "def find_stop" in target["lines"][0]
+        assert "false" in notes[4]["text"]
+        assert "ValueError" in notes[5]["text"]
+        assert "build_route" in notes[6]["text"]
+        assert client.get(url, params={"node": "file:../secret", "explain": True}).status_code == 404
+        assert client.get(url, params=dict(query, limit=161, explain=True)).status_code == 422
+
+
+def notes_for(path, text, start=1):
+    graph = CodeGraph(Snapshot("demo", "local", "HEAD", {path: text}))
+    return annotate(graph, graph.source("file:" + path, start))
+
+
+def test_continuations_use_context_before_the_window():
+    text = "def positive(items):\n    return [\n        x for x in items\n        if x > 0\n    ]\n"
+    notes = notes_for("a.py", text, 3)
+    assert len(notes) == 3
+    assert all(note["scope"] == "positive" and "line 2" in note["text"] for note in notes)
+    assert "x > 0" in notes[0]["text"]
+
+
+def test_notes_do_not_run_the_code_and_keep_physical_line_numbers():
+    notes = notes_for("a.py", "@missing\nclass Thing:\n    # note\n\n    raise RuntimeError()\n")
+    assert [n["label"] for n in notes] == ["Decorator", "Class", "Comment", "Blank line", "Exception"]
+    assert notes_for("bad.py", "def (broken")[0]["mode"] == "hint"
+
+
+def test_other_formats_get_labeled_hints_and_honest_fallbacks():
+    assert notes_for("main.ts", "export const counter = 2")[0]["label"] == "Binding"
+    assert notes_for("app.css", "color: red;")[0]["label"] == "Property"
+    assert notes_for("README.md", "# Getting started")[0]["label"] == "Heading"
+    assert notes_for("data.sql", "SELECT id")[0]["label"] == "Query"
+    assert "unavailable" in notes_for("data.rs", "mystery!();")[0]["text"]

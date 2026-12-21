@@ -21,6 +21,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import local_models
 from .briefing import build_briefing
+from .explain import annotate
 from .github import GitHubClient
 from .graph import CodeGraph
 from .ingest import IndexError, RepositoryError, github_snapshot, local_snapshot
@@ -214,8 +215,13 @@ def node_detail(repo_id: str, node: str = Query(max_length=700)):
 
 
 @app.get("/api/repositories/{repo_id}/source")
-def source(repo_id: str, node: str = Query(max_length=700), start: int | None = Query(default=None, ge=1), limit: int = Query(default=100, ge=1, le=160)):
-    return get_node(repo_id, node).source(node, start, limit)
+def source(repo_id: str, node: str = Query(max_length=700), start: int | None = Query(default=None, ge=1),
+           limit: int = Query(default=100, ge=1, le=160), explain: bool = False):
+    graph = get_node(repo_id, node)
+    window = graph.source(node, start, limit)
+    if explain:
+        window["notes"] = annotate(graph, window) if window["lines"] else []
+    return window
 
 
 @app.get("/api/repositories/{repo_id}/neighborhood")
