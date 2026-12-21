@@ -1,18 +1,20 @@
 import { useState } from 'react'
 import { ArrowDownRight, ArrowUpLeft, Box, ChevronLeft, ChevronRight, Code2, FileCode2, GitFork, Network, Route, X } from 'lucide-react'
 import { NodeIcon } from './Explorer'
+import { GitHubActivity, type ReviewCommit } from './GitHubActivity'
 import { kinds, locationOf, type Detail, type Edge, type Neighborhood, type Node, type Repository, type Source } from './model'
 
 type Props = {
   data: Repository; node: Node; detail?: Detail; source?: Source; highlightLine?: number; reach?: Neighborhood; reachLabel: string
   detailError: string; sourceError: string; canReadSource: boolean; retry: () => void
-  tab: 'details' | 'source'; setTab: (tab: 'details' | 'source') => void; showSource: (start?: number) => void; openSourceLine: (line: number) => void
+  tab: 'details' | 'source' | 'history'; setTab: (tab: Props['tab']) => void; showSource: (start?: number) => void; openSourceLine: (line: number) => void
+  review: ReviewCommit
   select: (id: string, zoom?: boolean) => void; close: () => void; impact: () => void; trace: () => void
 }
 
 export function Inspector({
   data, node, detail, detailError, source, sourceError, canReadSource, highlightLine, reach, reachLabel,
-  tab, setTab, showSource, openSourceLine, retry, select, close, impact, trace,
+  tab, setTab, showSource, openSourceLine, retry, select, close, impact, trace, review,
 }: Props) {
   const [expand, setExpand] = useState(false)
   const [wrap, setWrap] = useState(true)
@@ -47,9 +49,11 @@ export function Inspector({
     <div className="inspector-tabs" aria-label="Inspector views">
       <button className={tab === 'details' ? 'active' : ''} aria-pressed={tab === 'details'} onClick={() => setTab('details')}>Connections</button>
       {canReadSource && <button className={tab === 'source' ? 'active' : ''} aria-pressed={tab === 'source'} onClick={() => setTab('source')}><Code2 size={13}/> Source</button>}
+      {canReadSource && data.repository.commit && <button className={tab === 'history' ? 'active' : ''} aria-pressed={tab === 'history'} onClick={() => setTab('history')}>History</button>}
     </div>
     <div className={'inspector-body' + (tab === 'source' ? ' showing-source' : '')}>
-      {error ? <div className="inspector-message"><p className="error-text" role="alert">{error}</p><button className="text-button" onClick={retry}>Try again</button></div>
+      {tab === 'history' ? <GitHubActivity repo={data} path={node.path} review={review}/>
+      : error ? <div className="inspector-message"><p className="error-text" role="alert">{error}</p><button className="text-button" onClick={retry}>Try again</button></div>
       : tab === 'source' ? <>
         {sourceTotal > 0 && source ? <>
           <div className="source-pagination"><span>Lines {source.start}–{sourceEnd} of {source.total}</span><button className="bare-button wrap-button" aria-pressed={wrap} title="Wrap long source lines" onClick={() => setWrap(value => !value)}>Wrap</button><button className="bare-button" title="Previous lines" aria-label="Previous lines" disabled={source.start === 1} onClick={() => showSource(Math.max(1, source.start - 80))}><ChevronLeft size={15} /></button><button className="bare-button" title="Next lines" aria-label="Next lines" disabled={sourceEnd >= source.total} onClick={() => showSource(sourceEnd + 1)}><ChevronRight size={15} /></button></div>

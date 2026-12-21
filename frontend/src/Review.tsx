@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import type { Commit } from './GitHubActivity'
 import { ArrowRight, GitCompare, ScanLine } from 'lucide-react'
 import { Graph } from './Graph'
 import { api, kinds, type Neighborhood, type Node, type Repository, type Source } from './model'
@@ -9,10 +10,16 @@ type Change = { path: string; status: string; line: number; file: Target; symbol
 type Comparison = Record<Side, Repository> & { changes: Change[] }
 const includes = new Set(Object.keys(kinds) as Node['kind'][])
 
-export function Review({ repo, rehearse }: { repo: Repository; rehearse: (name: string, revision: string, dependents: number) => void }) {
+export function Review({ repo, rehearse, initial, consumed }: {
+  repo: Repository; rehearse: (name: string, revision: string, dependents: number) => void
+  initial?: { commit: Commit; path?: string }; consumed: () => void
+}) {
   const sample = repo.id === 'sample'
-  const [base, setBase] = useState('')
-  const [head, setHead] = useState(repo.repository.ref === 'working tree' ? 'HEAD' : repo.repository.ref)
+  const [selection] = useState(initial)
+  const [base, setBase] = useState(initial?.commit.parent ?? '')
+  const [head, setHead] = useState(initial?.commit.sha ?? (repo.repository.ref === 'working tree' ? 'HEAD' : repo.repository.ref))
+  const automatic = useRef(Boolean(initial))
+  const selectedCommit = selection && head === selection.commit.sha && base === selection.commit.parent
   const [comparison, setComparison] = useState<Comparison>()
   const [target, setTarget] = useState<Target>()
   const [preview, setPreview] = useState<{ node: Node; line?: number }>()
@@ -25,13 +32,20 @@ export function Review({ repo, rehearse }: { repo: Repository; rehearse: (name: 
   const [attempt, setAttempt] = useState(0)
   const graph = target && comparison?.[target.side]
 
-  async function run(event: FormEvent) {
-    event.preventDefault()
+  useEffect(() => {
+    if (!automatic.current) return
+    automatic.current = false
+    consumed()
+    void run()
+  }, [])
+
+  async function run(event?: FormEvent) {
+    event?.preventDefault()
     setBusy(true); setError(''); setComparison(undefined); setTarget(undefined)
     try {
       const result = await api<Comparison>('/repositories/' + repo.id + '/compare', sample ? {} : { base, head })
       setComparison(result)
-      const first = result.changes[0]
+      const first = (selectedCommit && result.changes.find(change => change.path === selection.path)) || result.changes[0]
       if (first) select(first.symbols[0] ?? first.file, first.symbols.length ? undefined : first.line)
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Could not compare revisions.')
@@ -65,10 +79,11 @@ export function Review({ repo, rehearse }: { repo: Repository; rehearse: (name: 
 
   return <main className="reading-view review-view"><div className="reading-content">
     <header className="review-intro"><GitCompare size={25}/><h1>Review changes</h1><p>Compare two Git revisions, then follow the source behind potential dependents.</p></header>
+    {selectedCommit && <p className="commit-context"><strong>{selection.commit.title}</strong>Compared with first parent · {base.slice(0, 7)} → {head.slice(0, 7)}</p>}
     <form className="review-form" onSubmit={run}>
       {sample ? <p>Try a bundled comparison that changes the Waypoint route planner.</p> : <>
-        <label>Base revision<input required maxLength={120} value={base} placeholder="v0.1.0" onChange={event => setBase(event.target.value)}/></label>
-        <label>Head revision<input required maxLength={120} value={head} onChange={event => setHead(event.target.value)}/></label>
+        <label>Base revision<input disabled={busy} required maxLength={120} value={base} placeholder="v0.1.0" onChange={event => setBase(event.target.value)}/></label>
+        <label>Head revision<input disabled={busy} required maxLength={120} value={head} onChange={event => setHead(event.target.value)}/></label>
       </>}
       <button className="button primary" disabled={busy}><ArrowRight size={16}/>{busy ? 'Comparing…' : sample ? 'Compare Waypoint sample' : 'Compare revisions'}</button>
     </form>

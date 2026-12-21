@@ -1,4 +1,5 @@
 import { Rehearsal } from './Rehearsal'
+import { GitHubActivity, type ReviewCommit } from './GitHubActivity'
 import { useState, type ReactNode } from 'react'
 import { ArrowDownRight, ArrowRight, ArrowUpRight, BookOpen, Boxes, Braces, ChevronRight, CircleAlert, Code2, FileCode2, GitBranch, Github, GraduationCap, Network, Sparkles, Terminal } from 'lucide-react'
 import { api, type AIBrief, type Briefing, type Evidence, type Repository } from './model'
@@ -32,7 +33,7 @@ function distinctPaths(items: Evidence[]) {
   return [...new Map(items.map(item => [item.path + ':' + item.line, item])).values()]
 }
 
-export function Overview({ repo, briefing, error, generated, openAI, openSource, openGraph, openInterview }: Shared & { openGraph: () => void; openInterview: () => void }) {
+export function Overview({ repo, briefing, error, generated, openAI, openSource, openGraph, openInterview, review }: Shared & { openGraph: () => void; openInterview: () => void; review: ReviewCommit }) {
   const github = repo.repository.origin.startsWith('https://github.com/')
   const displayName = github ? repo.repository.origin.slice('https://github.com/'.length) : repo.repository.name
   const languages = Object.keys(briefing?.languages ?? {})
@@ -52,6 +53,7 @@ export function Overview({ repo, briefing, error, generated, openAI, openSource,
           {github && <a className="inline-link" href={repo.repository.origin} target="_blank" rel="noreferrer">View on GitHub <ArrowUpRight size={15}/></a>}
         </div>
       </div>
+      {github && <GitHubActivity repo={repo} review={review}/>}
       {generated && generated.paragraphs.length > 0 && <Section title="AI briefing" className="ai-brief-block"
         action={<span className="brief-footnote">Generated with {generated.model}</span>}>
         <div className="ai-paragraphs">{Object.entries(topics).flatMap(([topic, label]) => {

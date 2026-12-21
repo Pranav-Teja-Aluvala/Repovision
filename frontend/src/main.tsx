@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client'
 import { BookOpen, ChevronDown, CircleAlert, FileText, Flame, FolderOpen, GitBranch, GraduationCap, Layers3, LoaderCircle, MessageCircle, Network, PanelLeft, PanelRight, Route, Search, SlidersHorizontal, Waypoints } from 'lucide-react'
 import { Graph } from './Graph'
 import { Review } from './Review'
+import type { Commit, ReviewCommit } from './GitHubActivity'
 import { Tour } from './Tour'
 import { StructureMap } from './StructureMap'
 import { Explorer } from './Explorer'
@@ -61,6 +62,7 @@ function initialSelection(data: Repository) {
 
 function App() {
   const [data, setData] = useState<Repository>()
+  const [comparison, setComparison] = useState<{ commit: Commit; path?: string }>()
   const [reviewPractice, setReviewPractice] = useState<{ repoId: string; name: string; revision: string; dependents: number }>()
   const [restoreId, setRestoreId] = useState(readSavedRepo)
   const [retryRestore, setRetryRestore] = useState(false)
@@ -75,7 +77,7 @@ function App() {
   const [selected, setSelected] = useState('repository')
   const [mode, setMode] = useState<Mode>('atlas')
   const [treeLayout, setTreeLayout] = useState(true)
-  const [tab, setTab] = useState<'details' | 'source'>('details')
+  const [tab, setTab] = useState<'details' | 'source' | 'history'>('details')
   const [showExplorer, setShowExplorer] = useState(() => window.innerWidth >= 840)
   const [showInspector, setShowInspector] = useState(() => window.innerWidth >= 1140)
   const [importing, setImporting] = useState<'github' | 'local' | false>(false)
@@ -102,7 +104,13 @@ function App() {
     if (window.location.hash !== '#' + next) window.location.hash = next
   }
 
+  const reviewCommit: ReviewCommit = (commit, path) => {
+    setComparison({ commit, path })
+    navigate('review')
+  }
+
   function loadIndex(repo: Repository, imported = false) {
+    setComparison(undefined)
     setData(repo)
     setSelected(initialSelection(repo))
     setMode('atlas')
@@ -313,11 +321,11 @@ function App() {
       : <StartScreen open={repo => loadIndex(repo, true)} openLocal={() => setImporting('local')} previousError={initialError}
         recovery={expiredRepo ? { label: 'Reopen repository', run: reopenExpired }
           : retryRestore ? { label: 'Retry reopening', run: () => setRestoreId(readSavedRepo()) } : undefined}/>) : section === 'overview' ? (
-      <Overview repo={data} briefing={briefing} generated={generated} openAI={() => navigate('ask')} error={briefingError} openSource={openCitation} openGraph={() => navigate('map')} openInterview={() => navigate('interview')}/>
+      <Overview key={data.id} repo={data} briefing={briefing} generated={generated} openAI={() => navigate('ask')} error={briefingError} openSource={openCitation} openGraph={() => navigate('map')} openInterview={() => navigate('interview')} review={reviewCommit}/>
     ) : section === 'tour' ? (
       <Tour key={data.id} repo={data} briefing={briefing}/>
     ) : section === 'review' ? (
-      <Review key={data.id} repo={data} rehearse={(name, revision, dependents) => {
+      <Review key={data.id} repo={data} initial={comparison} consumed={() => setComparison(undefined)} rehearse={(name, revision, dependents) => {
         setReviewPractice({ repoId: data.id, name, revision, dependents })
         navigate('interview')
       }}/>
@@ -402,7 +410,7 @@ function App() {
           detail={detail?.node.id === node.id ? detail : undefined} detailError={detailError}
           source={source?.path === node.path ? source : undefined} sourceError={sourceError} canReadSource={canReadSource}
           highlightLine={highlightLine} reach={analyzing ? showingAnalysis : undefined} reachLabel={reachLabel} tab={tab}
-          setTab={setTab} showSource={setStartLine} openSourceLine={openSourceLine} retry={retryMap} select={choose}
+          setTab={setTab} showSource={setStartLine} openSourceLine={openSourceLine} retry={retryMap} select={choose} review={reviewCommit}
           close={() => setShowInspector(false)} impact={() => { setDirection('incoming'); switchMode('xray') }} trace={() => switchMode('trace')}/>}
       </div>
 

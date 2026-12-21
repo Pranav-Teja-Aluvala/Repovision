@@ -5,7 +5,7 @@ export type Evidence = { path: string; line: number; node?: string }
 export type Edge = { id: string; source: string; target: string; kind: string; status: 'verified' | 'inferred'; evidence: Evidence[] }
 export type Repository = {
   id: string
-  repository: { name: string; origin: string; ref: string }
+  repository: { name: string; origin: string; ref: string; commit: string | null }
   nodes: Node[]
   edges: Edge[]
   stats: { files: number; python_files: number; symbols: number; relationships: number; unresolved: number; lines: number; cycles: number; kinds: Partial<Record<Kind, number>> }
