@@ -129,3 +129,27 @@ test('welcome, overview, tree and paths pass automated WCAG A and AA checks', as
     expect(results.violations.map(({ id, nodes }) => [id, nodes.map(node => [node.target, node.failureSummary])]), name).toEqual([])
   }
 })
+
+test('read a call, inspect its definition, and return to the same line offline', async ({ page }) => {
+  const requests: string[] = []
+  page.on('request', request => requests.push(request.url()))
+  await button(page, 'Inspect waypoint/routing.py').click()
+  await page.getByRole('button', { name: /^Explain line 9,/ }).click()
+  const reader = page.getByRole('dialog', { name: 'Line by line' })
+  await expect(reader.locator('.line-detail')).toContainText('origin')
+  await reader.getByRole('button', { name: /^find_stop/ }).click()
+  await expect(reader.locator('header')).toContainText('waypoint/catalog.py')
+  await expect(reader.locator('.line-detail')).toContainText('Definition')
+  await button(page, 'Back to previous line').click()
+  await expect(reader.getByLabel('Jump to line')).toHaveValue('9')
+  await page.keyboard.press('ArrowDown')
+  await expect(reader.locator('.line-detail')).toContainText('destination')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await reader.getByLabel('Jump to line').fill('26')
+  await reader.getByLabel('Jump to line').press('Enter')
+  await expect(button(page, 'Next line')).toBeDisabled()
+  await expect(reader.getByRole('heading', { name: 'Return' })).toBeInViewport()
+  await page.keyboard.press('Escape')
+  await expect(reader).toHaveCount(0)
+  expect(requests.filter(url => !url.startsWith('http://127.0.0.1:18765/'))).toEqual([])
+})

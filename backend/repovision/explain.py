@@ -57,6 +57,8 @@ def describe(node: ast.stmt, docs: set[ast.stmt]) -> tuple[str, str]:
         return "Import", f"Imports {names}" + (f" from {module}" if module else "") + " into this scope."
     if isinstance(node, ast.Assign):
         names = ", ".join(map(show, node.targets[:6]))
+        if isinstance(node.value, ast.Call):
+            return "Assignment", f"Calls {show(node.value)} and saves the result in {names}."
         return "Assignment", f"Stores {value_of(node.value)} in {names}."
     if isinstance(node, ast.AnnAssign):
         return "Annotation", f"Declares {show(node.target)} as {show(node.annotation)}" + (
@@ -213,5 +215,6 @@ def annotate(graph: CodeGraph, source: dict) -> list[dict]:
             note = notes.get(evidence["line"])
             if note and evidence["path"] == path and len(note["links"]) < 6:
                 note["links"].append(dict(name=target["name"], path=target["path"], line=target["line"],
-                                          status=edge["status"], kind=edge["kind"]))
+                                          status=edge["status"], kind=edge["kind"],
+                                          summary=(target.get("summary") or "")[:180]))
     return list(notes.values())

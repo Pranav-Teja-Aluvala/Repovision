@@ -1,3 +1,4 @@
+import { SourceReader } from './SourceReader'
 import { useState } from 'react'
 import { ArrowDownRight, ArrowUpLeft, Box, ChevronLeft, ChevronRight, Code2, FileCode2, GitFork, Network, Route, X } from 'lucide-react'
 import { NodeIcon } from './Explorer'
@@ -57,7 +58,7 @@ export function Inspector({
       : tab === 'source' ? <>
         {sourceTotal > 0 && source ? <>
           <div className="source-pagination"><span>Lines {source.start}–{sourceEnd} of {source.total}</span><button className="bare-button wrap-button" aria-pressed={wrap} title="Wrap long source lines" onClick={() => setWrap(value => !value)}>Wrap</button><button className="bare-button" title="Previous lines" aria-label="Previous lines" disabled={source.start === 1} onClick={() => showSource(Math.max(1, source.start - 80))}><ChevronLeft size={15} /></button><button className="bare-button" title="Next lines" aria-label="Next lines" disabled={sourceEnd >= source.total} onClick={() => showSource(sourceEnd + 1)}><ChevronRight size={15} /></button></div>
-          <pre className={'source-code' + (wrap ? ' wrap-source' : '')}>{source.lines.map((line, i) => <span className={source.start + i === (highlightLine ?? node.line) ? 'source-highlight' : ''} key={i}><i>{source.start + i}</i><code>{line || ' '}</code></span>)}</pre>
+          <SourceReader repoId={data.id} source={source} highlight={highlightLine ?? node.line} inspector wrap={wrap}/>
         </> : <p className="muted inspector-message" role="status">{source ? 'This file is empty.' : 'Loading source…'}</p>}
       </> : !detail ? <p className="muted inspector-message" role="status">Loading connections…</p> : <>
         {node.summary && <p className="node-summary">{node.summary}</p>}
