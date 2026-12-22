@@ -162,6 +162,32 @@ def syntax_hint(text: str, language: str) -> tuple[str, str]:
     return language, "Read this line with its surrounding statement. A more specific syntax hint is unavailable."
 
 
+def plain_result(value: ast.expr | None) -> str:
+    """Describe a return shape without printing a long expression or guessing intent."""
+    if value is None:
+        return "None"
+    if isinstance(value, ast.Dict):
+        keys = [k.value for k in value.keys if isinstance(k, ast.Constant) and isinstance(k.value, str)]
+        if keys and len(keys) == len(value.keys):
+            fields = ", ".join(key[:36] for key in keys[:5])
+            return "a dictionary with fields " + fields + (" and others" if len(keys) > 5 else "")
+        return "a dictionary"
+    if isinstance(value, ast.Tuple):
+        return f"a tuple with {len(value.elts)} items" if not any(isinstance(x, ast.Starred) for x in value.elts) else "a tuple"
+    if isinstance(value, ast.List):
+        return "a list"
+    if isinstance(value, ast.Set):
+        return "a set"
+    if isinstance(value, ast.Compare):
+        return "the result of checking " + show(value)
+    if isinstance(value, ast.Call):
+        return "the result of " + show(value.func)
+    if isinstance(value, ast.JoinedStr):
+        return "a formatted string"
+    description = value_of(value)
+    return description if len(description) <= 105 else "a value computed from the expression below"
+
+
 def definition_guide(graph: CodeGraph, path: str, tree: ast.Module, start: int, end: int) -> dict:
     """Outline the file, expanding only definitions that overlap the reader window."""
     symbols = {(n["line"], n["name"]): n for n in graph.index_by_file["file:" + path].nodes.values()
@@ -183,6 +209,7 @@ def definition_guide(graph: CodeGraph, path: str, tree: ast.Module, start: int, 
         is_class = isinstance(node, ast.ClassDef)
         steps = []
         outcomes = []
+        results = []
         # Descend into branches, never into the body of another definition.
         pending = list(reversed(node.body))
         while pending:
@@ -197,6 +224,8 @@ def definition_guide(graph: CodeGraph, path: str, tree: ast.Module, start: int, 
                 if isinstance(statement, (ast.Return, ast.Raise)):
                     if len(outcomes) < 6:
                         value = statement.value if isinstance(statement, ast.Return) else statement.exc
+                        if isinstance(statement, ast.Return):
+                            results.append(plain_result(value))
                         action = "Returns" if isinstance(statement, ast.Return) else "Raises"
                         result = show(value) if value else ("None" if action == "Returns" else "the active exception")
                         outcomes.append(dict(line=statement.lineno, text=action + " " + result))
@@ -216,8 +245,17 @@ def definition_guide(graph: CodeGraph, path: str, tree: ast.Module, start: int, 
             output = show(node.returns) if not is_class and node.returns else ""
         except (RecursionError, ValueError):
             inputs = output = ""
+        summary = ast.get_docstring(node) or ""
+        if not summary and results:
+            choices = list(dict.fromkeys(results))
+            if len(choices) == 1:
+                summary = "Returns " + choices[0] + "."
+            elif len(choices) == 2 and sum(map(len, choices)) < 155:
+                summary = f"Returns either {choices[0]} or {choices[1]}, depending on the branch."
+            else:
+                summary = "Different branches return different results. Select a return below to inspect its condition."
         guides[symbol["id"]] = dict(**item, inputs=inputs[:380], output=output, steps=steps, outcomes=outcomes,
-                                    summary=(ast.get_docstring(node) or "")[:450], callers=[], calls=[])
+                                    summary=summary[:450], callers=[], calls=[])
     for (src, dst, kind), edge in graph.edges.items():
         if kind != "calls":
             continue

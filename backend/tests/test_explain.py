@@ -86,3 +86,12 @@ def test_class_guide_separates_methods_from_class_body():
     assert cls["outcomes"] == []
     assert "greet" in cls["steps"][0]["text"]
     assert method["name"] == "A.greet" and method["outcomes"][0]["line"] == 3
+
+def test_undocumented_result_describes_fields_without_dumping_values():
+    code = "def compare(first, second):\n    return {'before': first, 'after': second, 'diff': first - second}\n"
+    graph = CodeGraph(Snapshot("demo", "local", "working tree", {"compare.py": code}))
+    window = graph.source("file:compare.py", 1, 1)
+    annotate(graph, window)
+    guide, = window["definitions"]
+    assert guide["summary"] == "Returns a dictionary with fields before, after, diff."
+    assert guide["outcomes"][0]["line"] == 2
