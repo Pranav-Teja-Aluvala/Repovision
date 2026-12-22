@@ -1,8 +1,8 @@
 import '@fontsource-variable/inter/wght.css'
 import brandMark from './assets/repovision-mark.svg?no-inline'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BookOpen, CircleAlert, FolderOpen, GitBranch, GraduationCap, LoaderCircle, MessageCircle, Network, Route } from 'lucide-react'
+import { BookOpen, CircleAlert, FolderOpen, GitBranch, GraduationCap, LoaderCircle, Ellipsis, MessageCircle, Network, Route } from 'lucide-react'
 import { Graph } from './Graph'
 import { Orbit } from './Orbit'
 import { ArrowUpRight, Github, ArrowRight } from 'lucide-react'
@@ -63,6 +63,26 @@ function initialSelection(data: Repository) {
 
 function App() {
   const [data, setData] = useState<Repository>()
+  const overflow = useRef<HTMLDivElement>(null)
+  const [more, setMore] = useState(false)
+  const [original, setOriginal] = useState<string>()
+  useEffect(() => {
+    if (!more) return
+    const outside = (e: PointerEvent) => { if (!overflow.current?.contains(e.target as HTMLElement)) setMore(false) }
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        setMore(false)
+        overflow.current?.querySelector('button')?.focus()
+      }
+    }
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('keydown', escape, true)
+    return () => {
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('keydown', escape, true)
+    }
+  }, [more])
   const [comparison, setComparison] = useState<{ commit: Commit; path?: string }>()
   const [reviewPractice, setReviewPractice] = useState<{ repoId: string; name: string; revision: string; dependents: number }>()
   const [restoreId, setRestoreId] = useState(readSavedRepo)
@@ -101,6 +121,7 @@ function App() {
   const [highlightLine, setHighlightLine] = useState<number>()
 
   function navigate(next: Section | 'home') {
+    setMore(false)
     setSection(next)
     if (window.location.hash !== '#' + next) window.location.hash = next
   }
@@ -111,6 +132,7 @@ function App() {
   }
 
   function loadIndex(repo: Repository, imported = false) {
+    setOriginal(undefined)
     setComparison(undefined)
     setData(repo)
     setSelected(initialSelection(repo))
@@ -354,10 +376,18 @@ function App() {
         <a href="https://github.com/Pranav-Teja-Aluvala/Repovision" target="_blank" rel="noreferrer"><Github size={17}/> GitHub <ArrowUpRight size={14}/></a>
         <Appearance/>
       </nav> : <nav className="main-nav" aria-label="Main navigation">
-        {(Object.keys(sections) as Section[]).map(item => {
+        {(['overview','map','tour','review'] as const).map(item => {
           const Icon = sections[item].icon
           return <button key={item} aria-label={sections[item].name} title={sections[item].name} aria-current={item === section ? 'page' : undefined} className={item === section ? 'active' : ''} onClick={() => navigate(item)}><Icon size={17}/><span>{sections[item].name}</span></button>
         })}
+        <div ref={overflow} className="more-nav" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setMore(false) }}>
+          <button aria-label="More tools" aria-expanded={more} className={section === 'ask' || section === 'interview' ? 'active' : ''}
+            onClick={() => setMore(!more)}><Ellipsis size={17}/><span>{section === 'ask' ? 'Ask' : section === 'interview' ? 'Practice' : 'More'}</span></button>
+          {more && <div>{(['ask','interview'] as const).map(item => {
+            const Icon = sections[item].icon
+            return <button key={item} aria-current={section === item ? 'page' : undefined} onClick={() => navigate(item)}><Icon size={17}/>{sections[item].name}</button>
+          })}</div>}
+        </div>
       </nav>}
       {!home && <div className="top-actions"><Appearance/><button className="button primary" aria-label="Open repo" title="Open another repository" onClick={() => setImporting('github')}><FolderOpen size={17}/><span>Open repo</span></button></div>}
     </header>}
@@ -373,11 +403,11 @@ function App() {
         }} openLocal={() => setImporting('local')} previousError={initialError}
         recovery={expiredRepo ? { label: 'Reopen repository', run: reopenExpired }
           : retryRestore ? { label: 'Retry reopening', run: () => setRestoreId(readSavedRepo()) } : undefined}/>) : section === 'overview' ? (
-      <Overview key={data.id} repo={data} briefing={briefing} generated={generated} openAI={() => navigate('ask')} error={briefingError} openSource={openCitation} openGraph={() => navigate('map')} openInterview={() => navigate('interview')} review={reviewCommit} inspect={inspectFile}/>
+      <Overview key={data.id} repo={data} briefing={briefing} generated={generated} openAI={() => navigate('ask')} error={briefingError} openSource={openCitation} openGraph={() => navigate('map')} compareOriginal={name => { setOriginal(name ?? ''); navigate('review') }} review={reviewCommit} inspect={inspectFile}/>
     ) : section === 'tour' ? (
       <Tour key={data.id} repo={data} briefing={briefing}/>
     ) : section === 'review' ? (
-      <Review key={data.id} repo={data} initial={comparison} consumed={() => setComparison(undefined)} rehearse={(name, revision, dependents) => {
+      <Review key={data.id} repo={data} initial={comparison} original={original} consumed={() => { setComparison(undefined); setOriginal(undefined) }} rehearse={(name, revision, dependents) => {
         setReviewPractice({ repoId: data.id, name, revision, dependents })
         navigate('interview')
       }}/>

@@ -37,13 +37,23 @@ The local route `GET /api/repositories/{id}/github` accepts an optional indexed 
 
 For a quick check, open `Pranav-Teja-Aluvala/Repovision`, select **Review commit** on a recent change and compare the two revision fields to the commit and first parent on GitHub. For help with an import, see [project support](../.github/SUPPORT.md).
 
+### Follow a feature
+
+Open **Overview → Start reading** for a suggested place to begin. For Python projects with resolved calls, the path starts with a detected handler or a highlighted symbol and follows up to three distinct calls. At a branch it favors the callee with more outgoing calls. This gives one possible reading order. Runtime branches, dispatch and side effects can change what actually happens.
+
+The **Definition** view shows documented purpose when present, parameters, selected steps, return values and errors. Select a step to highlight its source. Use **Next** to stay on the suggested path or follow a caller or callee and return with the back arrow. The definition menu jumps within the file. Use **Line** to inspect a single statement.
+
+### Original vs copy
+
+Open the copy first. Choose **Review → Original vs copy**, then supply a local folder or a public GitHub project and optionally a revision. When GitHub reports a fork, its activity panel can prefill the original repository. Repovision compares the open snapshot and original by indexed path and text. It needs no shared Git history. The counts describe the two snapshots and do not establish who wrote a change or whether AI was involved. A rename can appear as a removal and addition. An excerpt shows selected edits. Use **Read original** and **Read copy** to inspect each available version.
+
 ### Reading a line
 
 Click **Read line by line** on the home screen to open the sample at a call inside `plan_route`. Select any source line in the inspector, a review, a tour stop or a rehearsal. Use ↑ and ↓ to step through a file. Enter a line number and press Enter to jump. Follow a definition, then use the back arrow to return to the previous file and line. Esc closes the reader.
 
 The reader requests a window of up to 120 lines with `explain=true` on the existing source endpoint. [Line notes](../backend/repovision/explain.py) use Python syntax trees for successfully indexed files. The analysis considers enclosing definitions and multiline statements even when they begin before the visible window. Links come from the graph's source evidence. An inferred call can resolve differently at runtime.
 
-JavaScript, TypeScript and JSX use a [Lezer parser](../frontend/src/scriptNotes.ts) loaded locally on demand. It reads the displayed window to describe declarations, calls, JSX and common React hooks. Since partial code can omit surrounding definitions, these descriptions are labeled **Reading hint**. Other formats and unparsed lines use simpler rules, and unfamiliar syntax is marked as such. The reader neither runs the code nor sends source to a model.
+JavaScript, TypeScript and JSX use a [Lezer parser](../frontend/src/scriptNotes.ts) loaded locally on demand. It parses the complete indexed script to find definitions that extend beyond the visible lines. It recognizes named functions, methods, classes, variable-bound arrows, JSX and common React hooks. Direct same-file calls are inferred by name when a unique match exists. Other script imports and dynamic calls can be missing. Other formats and unparsed lines use simpler rules, and unfamiliar syntax is marked as such. The reader neither runs the code nor sends source to a model.
 
 ### Finding the connections
 

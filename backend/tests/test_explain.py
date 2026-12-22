@@ -56,3 +56,33 @@ def test_other_formats_get_labeled_hints_and_honest_fallbacks():
     assert notes_for("README.md", "# Getting started")[0]["label"] == "Heading"
     assert notes_for("data.sql", "SELECT id")[0]["label"] == "Query"
     assert "unavailable" in notes_for("data.rs", "mystery!();")[0]["text"]
+
+def test_full_function_outside_window_and_nested_returns():
+    code = ("def parent(n: int) -> int:\n"
+            "    def inner():\n"
+            "        return 9000\n" + "    n += 1\n" * 160 +
+            "    if n > 200:\n"
+            "        raise ValueError('high')\n"
+            "    return n\n"
+            "def caller():\n"
+            "    return parent(4)\n")
+    graph = CodeGraph(Snapshot("demo", "local", "working tree", {"main.py": code}))
+    window = graph.source("file:main.py", 100, 3)
+    annotate(graph, window)
+    guide, = window["definitions"]
+    assert (guide["name"], guide["line"], guide["end"]) == ("parent", 1, 166)
+    assert guide["inputs"] == "n: int" and guide["output"] == "int"
+    assert [outcome["line"] for outcome in guide["outcomes"]] == [165, 166]
+    assert guide["callers"][0]["line"] == 168
+    assert len(window["outline"]) == 3
+
+
+def test_class_guide_separates_methods_from_class_body():
+    code = "class A:\n    def greet(self):\n        return 'hello'\n"
+    graph = CodeGraph(Snapshot("demo", "local", "working tree", {"a.py": code}))
+    window = graph.source("file:a.py", 1, 3)
+    annotate(graph, window)
+    cls, method = window["definitions"]
+    assert cls["outcomes"] == []
+    assert "greet" in cls["steps"][0]["text"]
+    assert method["name"] == "A.greet" and method["outcomes"][0]["line"] == 3

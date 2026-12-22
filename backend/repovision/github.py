@@ -23,7 +23,11 @@ def _summary(data: dict) -> dict:
     stars, forks, branch = data["stargazers_count"], data["forks_count"], data["default_branch"]
     if not (type(stars) is int and type(forks) is int and isinstance(branch, str)):
         raise ValueError
-    return {"stars": stars, "forks": forks, "default_branch": branch[:255]}
+    summary = {"stars": stars, "forks": forks, "default_branch": branch[:255]}
+    parent = data.get("parent")
+    if isinstance(parent, dict) and isinstance(parent.get("full_name"), str):
+        summary["original"] = parent["full_name"][:140]
+    return summary
 
 
 def _commit(row: dict) -> dict:

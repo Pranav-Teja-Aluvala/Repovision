@@ -1,8 +1,9 @@
+import { ReaderDialog } from './SourceReader'
 import { Rehearsal } from './Rehearsal'
 import { GitHubActivity, type ReviewCommit } from './GitHubActivity'
 import { Orbit } from './Orbit'
-import { useState, type ReactNode } from 'react'
-import { ArrowDownRight, ArrowRight, ArrowUpRight, BookOpen, Boxes, Braces, ChevronRight, CircleAlert, Code2, FileCode2, GitBranch, Github, GraduationCap, Network, Sparkles, Terminal } from 'lucide-react'
+import { useMemo, useState, type ReactNode } from 'react'
+import { ArrowRight, ArrowUpRight, BookOpen, Boxes, ChevronRight, CircleAlert, GitCompare, FileCode2, GitBranch, Github, GraduationCap, Network, Sparkles, Terminal } from 'lucide-react'
 import { api, type AIBrief, type Briefing, type Evidence, type Node, type Repository } from './model'
 
 type Shared = {
@@ -34,9 +35,40 @@ function distinctPaths(items: Evidence[]) {
   return [...new Map(items.map(item => [item.path + ':' + item.line, item])).values()]
 }
 
-export function Overview({ repo, briefing, error, generated, openAI, openSource, openGraph, openInterview, review, inspect }: Shared & {
-  openGraph: () => void; openInterview: () => void; review: ReviewCommit; inspect: (file: Node) => void
+function readingPath(repo: Repository, briefing?: Briefing) {
+  const nodes = new Map(repo.nodes.map(n => [n.id, n]))
+  const calls = new Map<string, Node[]>()
+  for (const edge of repo.edges) {
+    const target = nodes.get(edge.target)
+    if (edge.kind !== 'calls' || !target?.line || target.kind === 'external') continue
+    if (!calls.has(edge.source)) calls.set(edge.source, [])
+    calls.get(edge.source)!.push(target)
+  }
+  const first = briefing?.highlights[0]
+  const entry = first?.source.node && nodes.get(first.source.node)
+  const handler = entry && entry.kind === 'endpoint'
+    ? nodes.get(repo.edges.find(e => e.kind === 'exposes' && e.target === entry.id)?.source ?? '')
+    : entry
+  const route: Node[] = []
+  let current = handler || undefined
+  while (current && route.length < 4 && !['file', 'config'].includes(current.kind)) {
+    route.push(current)
+    current = calls.get(current.id)?.filter(n => !route.includes(n))
+      .sort((a,b) => (calls.get(b.id)?.length ?? 0) - (calls.get(a.id)?.length ?? 0))[0]
+  }
+  if (route.length > 1) return { linked: true, items: route.map((n, i) => ({
+    name: i === 0 && entry && entry.kind === 'endpoint' ? entry.name + ' · ' + n.name : n.name,
+    description: n.summary || (i === 0 ? 'Start inside this definition.' : 'Called by ' + route[i-1].name + '.'),
+    source: { path: n.path, line: n.line || 1 },
+  })) }
+  return { linked: false, items: briefing?.highlights ?? [] }
+}
+
+export function Overview({ repo, briefing, error, generated, openAI, openSource, openGraph, compareOriginal, review, inspect }: Shared & {
+  openGraph: () => void; compareOriginal: (original?: string) => void; review: ReviewCommit; inspect: (file: Node) => void
 }) {
+  const [reading, setReading] = useState<Evidence>()
+  const path = useMemo(() => readingPath(repo, briefing), [repo, briefing])
   const github = repo.repository.origin.startsWith('https://github.com/')
   const owner = github ? repo.repository.origin.split('/')[3] : ''
   const languages = Object.keys(briefing?.languages ?? {})
@@ -49,16 +81,28 @@ export function Overview({ repo, briefing, error, generated, openAI, openSource,
           <div className="repo-meta">{github ? <Github size={16}/> : <BookOpen size={16}/>} {repo.id === 'sample' ? 'Sample repository' : github ? 'GitHub repository' : 'Local repository'} <span className="repo-meta-divider"/> <GitBranch size={15}/> <span>{repo.repository.ref}</span></div>
         </div>
         <h1 id="overview-title">{owner && <span className="repo-owner">{owner} /</span>}{repo.repository.name}</h1>
+        {briefing?.intro[0] && <p className="repo-purpose">{briefing.intro[0].text.split(/(?<=[.!?])\s/)[0]}</p>}
         <p className="repo-numbers">{repo.stats.files.toLocaleString()} files <span>·</span> {repo.stats.lines.toLocaleString()} lines <span>·</span> {repo.stats.relationships.toLocaleString()} connections</p>
         <div className="hero-actions">
-          <button className="button primary" onClick={openGraph}>Explore code <ArrowRight size={17}/></button>
-          <button className="button secondary" onClick={openInterview}><GraduationCap size={18}/> Practice interview</button>
-          {!generated?.paragraphs.length && <button className="button secondary" onClick={openAI}><Sparkles size={17}/> Generate AI brief</button>}
+          {path.items.length > 0 && <button className="button primary" onClick={() => setReading(path.items[0].source)}><BookOpen size={17}/> Start reading</button>}
+          <button className="button secondary" onClick={openGraph}>Explore code <ArrowRight size={16}/></button>
           {github && <a className="inline-link" href={repo.repository.origin} target="_blank" rel="noreferrer">View on GitHub <ArrowUpRight size={15}/></a>}
         </div>
         <Orbit repo={repo} variant="overview" select={inspect}/>
       </div>
-      {github && <GitHubActivity repo={repo} review={review}/>}
+      {reading && <ReaderDialog whole route={path.linked ? path.items : undefined} initial={reading} repoId={repo.id} close={() => setReading(undefined)}/>}
+      {path.items.length > 0 && <Section title={path.linked ? 'Follow one feature' : 'Where to start'} className="reading-path"
+        action={<span className="brief-footnote">{path.linked ? 'Inferred call path' : 'Suggested starting points'}</span>}>
+        <div className="start-list">{path.items.map((item, index) => <button className="start-row"
+          key={item.source.path + item.source.line + index} onClick={() => setReading(item.source)}>
+          <span className="start-icon">{index + 1}</span>
+          <span className="start-name"><strong>{item.name}</strong><small>{item.source.path}:{item.source.line}</small></span>
+          <span className="start-description">{item.description}</span><ChevronRight size={17}/>
+        </button>)}</div>
+      </Section>}
+      {repo.id !== 'sample' && <button className="original-link" onClick={() => compareOriginal()}>
+        <GitCompare size={18}/><strong>Working from a copy?</strong> Compare with the original <ArrowRight size={16}/>
+      </button>}
       {generated && generated.paragraphs.length > 0 && <Section title="AI briefing" className="ai-brief-block"
         action={<span className="brief-footnote">Generated with {generated.model}</span>}>
         <div className="ai-paragraphs">{Object.entries(topics).flatMap(([topic, label]) => {
@@ -86,18 +130,14 @@ export function Overview({ repo, briefing, error, generated, openAI, openSource,
           </dl>
           {languages.some(language => language !== 'Python') && <p className="brief-footnote">Files are available in the explorer. Call and dependency analysis supports Python.</p>}
         </Section>
-        <Section title="Where to start" className="brief-wide">
-          {briefing.highlights.length ? <div className="start-list">{briefing.highlights.map(item => <button className="start-row" key={item.source.node || item.source.path + item.source.line} onClick={() => openSource(item.source)}>
-            <span className="start-icon">{item.kind === 'endpoint' ? <ArrowDownRight size={19}/> : item.kind === 'function' ? <Braces size={19}/> : <Code2 size={19}/>}</span>
-            <span className="start-name"><strong>{item.name}</strong><small>{item.source.path}:{item.source.line}</small></span>
-            <span className="start-description">{item.description}</span><ChevronRight size={18}/>
-          </button>)}</div> : <p className="brief-muted">Open the code map to browse the indexed files.</p>}
-        </Section>
+
         {!!briefing.commands.length && <Section title="Run it locally" className="brief-wide">
           <p className="brief-muted">Commands documented in the README.</p>
           <div className="command-list">{briefing.commands.map(command => <div key={command.source.line}><Terminal size={17}/><code>{command.text}</code><Reference value={command.source} openSource={openSource} label={'Line ' + command.source.line}/></div>)}</div>
         </Section>}
       </div>}
+      {github && <GitHubActivity repo={repo} review={review} compareOriginal={compareOriginal}/>}
+      {!generated?.paragraphs.length && <button className="inline-link optional-brief" onClick={openAI}><Sparkles size={16}/> Generate AI brief</button>}
     </div>
   </main>
 }

@@ -10,12 +10,12 @@ export type Commit = {
   title: string
   date: string
 }
-type Activity = { commits: Commit[]; stars?: number; forks?: number; default_branch?: string }
+type Activity = { commits: Commit[]; stars?: number; forks?: number; default_branch?: string; original?: string }
 export type ReviewCommit = (commit: Commit, path?: string) => void
 
 const formatDate = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', year: 'numeric' })
 
-export function GitHubActivity({ repo, path, review }: { repo: Repository; path?: string; review: ReviewCommit }) {
+export function GitHubActivity({ repo, path, review, compareOriginal }: { repo: Repository; path?: string; review: ReviewCommit; compareOriginal?: (name: string) => void }) {
   const [activity, setActivity] = useState<Activity>()
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
@@ -53,6 +53,7 @@ export function GitHubActivity({ repo, path, review }: { repo: Repository; path?
         <a href={origin + '/forks'} target="_blank" rel="noreferrer"><GitFork size={15}/>{activity.forks?.toLocaleString()} {activity.forks === 1 ? 'fork' : 'forks'}</a>
       </div>}
     </header>
+    {activity?.original && compareOriginal && <button className="inline-link" onClick={() => compareOriginal(activity.original!)}><GitFork size={16}/> Compare with {activity.original}</button>}
     {error ? <p className="activity-status" role="status">{error} <button className="text-button" onClick={() => setAttempt(value => value + 1)}>Try again</button></p>
     : !activity ? <p className="activity-status" role="status"><LoaderCircle size={15} className="spin"/> Reading GitHub history…</p>
     : !commit ? <p className="activity-status">No commits found at this revision.</p> : <>

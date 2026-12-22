@@ -180,7 +180,9 @@ def build_briefing(graph: CodeGraph) -> dict:
     if not highlights:
         highlights = [
             {"name": item["name"], "kind": item["kind"], "description": "Available in the indexed source.", "source": node_evidence(item)}
-            for item in files if item["path"] != readme
+            for item in sorted(files, key=lambda f: (f in tests, not bool(re.fullmatch(r"(main|index|app|server|cli)\.[cm]?[jt]sx?", f["name"], re.I)),
+                                                     not f["name"].lower().endswith((".js", ".jsx", ".ts", ".tsx", ".py")), f["path"]))
+            if item["path"] != readme
         ][:3]
     questions = []
     if intro:

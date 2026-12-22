@@ -162,6 +162,79 @@ def syntax_hint(text: str, language: str) -> tuple[str, str]:
     return language, "Read this line with its surrounding statement. A more specific syntax hint is unavailable."
 
 
+def definition_guide(graph: CodeGraph, path: str, tree: ast.Module, start: int, end: int) -> dict:
+    """Outline the file, expanding only definitions that overlap the reader window."""
+    symbols = {(n["line"], n["name"]): n for n in graph.index_by_file["file:" + path].nodes.values()
+               if n["kind"] in {"function", "method", "class"}}
+    guides = {}
+    outline = []
+    for node in ast.walk(tree):
+        if not isinstance(node, DEFINITIONS):
+            continue
+        symbol = symbols.get((node.lineno, node.name))
+        if not symbol:
+            continue
+        first = min([node.lineno] + [d.lineno for d in node.decorator_list])
+        last = node.end_lineno or node.lineno
+        item = dict(line=first, end=last, name=symbol["qualified"], kind=symbol["kind"])
+        outline.append(item)
+        if first >= end or last < start:
+            continue
+        is_class = isinstance(node, ast.ClassDef)
+        steps = []
+        outcomes = []
+        # Descend into branches, never into the body of another definition.
+        pending = list(reversed(node.body))
+        while pending:
+            statement = pending.pop()
+            if not isinstance(statement, (*DEFINITIONS, ast.Lambda)):
+                pending.extend(reversed(list(ast.iter_child_nodes(statement))))
+            if not isinstance(statement, ast.stmt):
+                continue
+            if statement is node.body[0] and ast.get_docstring(node, clean=False) is not None:
+                continue
+            try:
+                if isinstance(statement, (ast.Return, ast.Raise)):
+                    if len(outcomes) < 6:
+                        value = statement.value if isinstance(statement, ast.Return) else statement.exc
+                        action = "Returns" if isinstance(statement, ast.Return) else "Raises"
+                        result = show(value) if value else ("None" if action == "Returns" else "the active exception")
+                        outcomes.append(dict(line=statement.lineno, text=action + " " + result))
+                elif isinstance(statement, ast.Expr) and isinstance(statement.value, (ast.Yield, ast.YieldFrom)):
+                    if len(outcomes) < 6:
+                        outcomes.append(dict(line=statement.lineno, text=show(statement.value)))
+                elif len(steps) < 8:
+                    if isinstance(statement, DEFINITIONS):
+                        text = statement.name + " — " + (ast.get_docstring(statement) or "Nested definition.").split("\n")[0]
+                    else:
+                        _, text = describe(statement, set())
+                    steps.append(dict(line=statement.lineno, text=text[:200]))
+            except (RecursionError, ValueError):
+                continue
+        try:
+            inputs = ", ".join(map(show, node.bases)) if is_class else ast.unparse(node.args)
+            output = show(node.returns) if not is_class and node.returns else ""
+        except (RecursionError, ValueError):
+            inputs = output = ""
+        guides[symbol["id"]] = dict(**item, inputs=inputs[:380], output=output, steps=steps, outcomes=outcomes,
+                                    summary=(ast.get_docstring(node) or "")[:450], callers=[], calls=[])
+    for (src, dst, kind), edge in graph.edges.items():
+        if kind != "calls":
+            continue
+        for owner, other, group in ((src, dst, "calls"), (dst, src, "callers")):
+            guide = guides.get(owner)
+            if not guide or len(guide[group]) >= 8:
+                continue
+            target = graph.nodes[other]
+            if not target.get("line") or target["path"] not in graph.snapshot.files:
+                continue
+            # Open callers at the call site and callees at their declaration.
+            site = edge["evidence"][0] if group == "callers" else target
+            guide[group].append(dict(name=target["qualified"], path=site["path"], line=site["line"],
+                                     status=edge["status"], summary=(target.get("summary") or "")[:160]))
+    return {"definitions": list(guides.values()), "outline": sorted(outline, key=lambda d: d["line"])}
+
+
 def annotate(graph: CodeGraph, source: dict) -> list[dict]:
     path, start = source["path"], source["start"]
     file_id = "file:" + path
@@ -178,6 +251,7 @@ def annotate(graph: CodeGraph, source: dict) -> list[dict]:
     docs = {node.body[0] for node in ast.walk(tree) if isinstance(node, (*DEFINITIONS, ast.Module))
             and node.body and ast.get_docstring(node, clean=False) is not None}
     end = start + len(notes)
+    source.update(definition_guide(graph, path, tree, start, end))
     for node in ast.walk(tree):
         if not isinstance(node, ast.stmt) or node.lineno >= end or (node.end_lineno or node.lineno) < start:
             continue
