@@ -61,7 +61,7 @@
   <main>
     <header>
       <h1>Where does this call go?</h1>
-      <p>Open a GitHub repository or local folder. Follow a Python function across files and see how a change could affect its callers.</p>
+      <p>Open a GitHub repository or local folder. Follow a feature across files, read whole functions, and compare a copy with its original.</p>
       <div class="actions">
         <a class="primary" href="#setup">Run locally</a>
         <a href="https://github.com/Pranav-Teja-Aluvala/Repovision/tree/main">View source ↗</a>
@@ -94,19 +94,20 @@
     <article>
       <section id="setup">
         <h2>Try the sample</h2>
-        <p>On Windows, install Python 3.11+ and Node.js 22.12+. Download the <a href="https://github.com/Pranav-Teja-Aluvala/Repovision/archive/refs/heads/main.zip">explorer source</a> and extract it. Run <code>.\start.ps1 -Setup</code> in PowerShell from the project folder.</p>
-        <p>Open the <a href="http://127.0.0.1:8765/">local workspace</a> and choose <strong>Read line by line</strong>. Use the arrow keys to step through Waypoint. The sample works offline after setup.</p>
+        <p>On Windows, install Python 3.11+ and Node.js 22.12+. Download the <a href="https://github.com/Pranav-Teja-Aluvala/Repovision/archive/refs/tags/v1.0.0.zip">v1.0.0 source</a> and extract it. Run <code>.\start.ps1 -Setup</code> in PowerShell from the project folder.</p>
+        <p>Open the <a href="http://127.0.0.1:8765/">local workspace</a> and choose <strong>Try demo → Start reading</strong>. Follow the route planner across files and switch between Definition and Line. The sample works offline after setup.</p>
       </section>
       <section>
-        <h2>Review a GitHub commit</h2>
+        <h2>Compare projects and commits</h2>
+        <p>Open a copy, then choose <strong>Review → Original vs copy</strong>. Choose a local folder or public GitHub project to see how their indexed files differ.</p>
         <p>Enter a public <code>owner/repo</code> in Repovision. Choose a commit in Overview and select <strong>Review commit</strong>. Compare it with its first parent, then trace potential dependents from a changed Python function.</p>
         <p>Read-only GitHub API requests provide recent activity and file history. The app indexes source on your computer. <a href="https://github.com/Pranav-Teja-Aluvala/Repovision/blob/main/docs/architecture.md#github-activity">How it works ↗</a></p>
       </section>
     </article>
   </main>
   <footer>
-    <span>Repovision · Development preview</span>
-    <a href="https://github.com/Pranav-Teja-Aluvala/Repovision/releases/tag/v0.3.0">Earlier release · v0.3.0</a>
+    <span>Repovision · v1.0.0</span>
+    <a href="https://github.com/Pranav-Teja-Aluvala/Repovision/releases/tag/v1.0.0">Release notes ↗</a>
   </footer>
   <script>
     const buttons = document.querySelectorAll('.choices button')

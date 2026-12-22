@@ -3,7 +3,7 @@
 <p align="center">Follow a feature across files, understand whole functions, and compare a project with its original.</p>
 <p align="center">
   <a href="https://pranav-teja-aluvala.github.io/Repovision/"><img src="docs/buttons/open.svg" width="149" height="38" alt="View showcase"></a>
-  <a href="https://github.com/Pranav-Teja-Aluvala/Repovision/releases/tag/v0.3.0"><img src="docs/buttons/download.svg" width="141" height="38" alt="View release"></a>
+  <a href="https://github.com/Pranav-Teja-Aluvala/Repovision/releases/tag/v1.0.0"><img src="docs/buttons/download.svg" width="141" height="38" alt="View release"></a>
   <a href="docs/architecture.md"><img src="docs/buttons/architecture.svg" width="181" height="38" alt="View architecture"></a>
 </p>
 
@@ -21,4 +21,4 @@ To explore a public GitHub project, enter `owner/repo`. Choose **Revision** to p
 
 [GitHub API integration](docs/architecture.md#github-activity) · [Source reader](docs/architecture.md#reading-a-line) · [Support](.github/SUPPORT.md)
 
-The new explorer is available from source. The release link above points to v0.3.0.
+[Download v1.0.0 source](https://github.com/Pranav-Teja-Aluvala/Repovision/archive/refs/tags/v1.0.0.zip) · [Release notes](https://github.com/Pranav-Teja-Aluvala/Repovision/releases/tag/v1.0.0)

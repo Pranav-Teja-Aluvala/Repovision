@@ -49,7 +49,7 @@ async def lifespan(_app: FastAPI):
     review_indexes.clear()
 
 
-app = FastAPI(title="Repovision", version="0.3.0", lifespan=lifespan, docs_url=None, redoc_url=None)
+app = FastAPI(title="Repovision", version="1.0.0", lifespan=lifespan, docs_url=None, redoc_url=None)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
 
 
