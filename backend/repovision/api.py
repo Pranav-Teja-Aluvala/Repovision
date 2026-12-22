@@ -49,7 +49,7 @@ async def lifespan(_app: FastAPI):
     review_indexes.clear()
 
 
-app = FastAPI(title="Repovision", version="0.3.0", lifespan=lifespan, docs_url=None, redoc_url=None)
+app = FastAPI(title="Repovision", version="1.0.0", lifespan=lifespan, docs_url=None, redoc_url=None)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
 
 
@@ -162,19 +162,26 @@ class CompareRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     base: str = Field(default="", max_length=120)
     head: str = Field(default="", max_length=120)
+    original: IndexRequest | None = None
 
 
 @app.post("/api/repositories/{repo_id}/compare")
 def compare_revisions(repo_id: str, request: CompareRequest):
     graph = get_graph(repo_id)
     demo = repo_id == "sample" and not request.base and not request.head
-    if not demo and (not request.base or not request.head):
+    if not demo and not request.original and (not request.base or not request.head):
         raise HTTPException(400, "Enter both a base revision and a head revision.")
     if not index_lock.acquire(blocking=False):
         raise HTTPException(409, "An index is already running. Try again once it finishes.")
     try:
-        base, head = revisions(graph, demo, request.base, request.head)
-        before, after = CodeGraph(base), CodeGraph(head)
+        if request.original:
+            original = request.original
+            base = (github_snapshot(original.location, original.ref) if original.source == "github"
+                    else local_snapshot(original.location))
+            before, after = CodeGraph(base), graph
+        else:
+            base, head = revisions(graph, demo, request.base, request.head)
+            before, after = CodeGraph(base), CodeGraph(head)
         changes = compare(before, after)
         base_id, head_id = uuid4().hex, uuid4().hex
         with cache_lock:
@@ -221,6 +228,9 @@ def source(repo_id: str, node: str = Query(max_length=700), start: int | None = 
     window = graph.source(node, start, limit)
     if explain:
         window["notes"] = annotate(graph, window) if window["lines"] else []
+        # The browser needs the enclosing syntax tree even for a long component.
+        if window["path"].lower().endswith((".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs")):
+            window["script"] = graph.snapshot.files[window["path"]]
     return window
 
 

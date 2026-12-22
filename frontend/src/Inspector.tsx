@@ -1,3 +1,4 @@
+import { ReaderDialog } from './SourceReader'
 import { SourceReader } from './SourceReader'
 import { useState } from 'react'
 import { ArrowDownRight, ArrowUpLeft, Box, ChevronLeft, ChevronRight, Code2, FileCode2, GitFork, Network, Route, X } from 'lucide-react'
@@ -17,6 +18,7 @@ export function Inspector({
   data, node, detail, detailError, source, sourceError, canReadSource, highlightLine, reach, reachLabel,
   tab, setTab, showSource, openSourceLine, retry, select, close, impact, trace, review,
 }: Props) {
+  const [reading, setReading] = useState(false)
   const [expand, setExpand] = useState(false)
   const [wrap, setWrap] = useState(true)
   const location = highlightLine ? node.path + ':' + highlightLine : locationOf(node)
@@ -61,6 +63,8 @@ export function Inspector({
           <SourceReader repoId={data.id} source={source} highlight={highlightLine ?? node.line} inspector wrap={wrap}/>
         </> : <p className="muted inspector-message" role="status">{source ? 'This file is empty.' : 'Loading source…'}</p>}
       </> : !detail ? <p className="muted inspector-message" role="status">Loading connections…</p> : <>
+        {canReadSource && <button className="reader-launch" onClick={() => setReading(true)}><Code2 size={16}/>{['file', 'config'].includes(node.kind) ? 'Read this file' : 'Explain definition'}</button>}
+        {reading && <ReaderDialog whole repoId={data.id} initial={{ path: node.path, line: node.line || 1 }} close={() => setReading(false)}/>}
         {node.summary && <p className="node-summary">{node.summary}</p>}
         {node.signature && <code className="signature">{node.signature}</code>}
         {!isGroup ? <>

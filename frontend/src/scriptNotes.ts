@@ -1,15 +1,13 @@
+import type { Definition, Outline } from './DefinitionGuide'
 import type { SyntaxNode } from '@lezer/common'
 import { parser } from '@lezer/javascript'
 import type { Source } from './model'
 
-// Only parse the displayed window. A clipped construct can lack its opening
-// declaration, so leave the existing hint in place when the tree is ambiguous.
 type Hint = { label: string; text: string }
 type Node = SyntaxNode | null | undefined
 
-export function scriptNotes(source: Source): (Hint | undefined)[] {
-  const code = source.lines.join('\n')
-  if (code.length > 100_000) return []
+export function scriptNotes(source: Source & { script?: string; definitions?: Definition[]; outline?: Outline[] }): (Hint | undefined)[] {
+  const code = (source.script ?? source.lines.join('\n')).replace(/\r\n?/g, '\n')
   const dialect = (/\.tsx?$/i.test(source.path) ? 'ts ' : '') + (/\.[jt]sx$/i.test(source.path) ? 'jsx' : '')
   const tree = parser.configure({ dialect }).parse(code)
   const text = (node: Node) => node ? code.slice(node.from, Math.min(node.to, node.from + 100)).trim() +
@@ -102,7 +100,79 @@ export function scriptNotes(source: Source): (Hint | undefined)[] {
     }
   }
 
-  let offset = 0
+  // Use a stack so callback returns never leak into the enclosing function.
+  const lines = [0]
+  for (let i = 0; i < code.length; i++) if (code[i] === '\n') lines.push(i + 1)
+  function lineAt(position: number) {
+    let a = 0, b = lines.length
+    while (a < b) {
+      const mid = (a + b) >>> 1
+      if (lines[mid] <= position) a = mid + 1
+      else b = mid
+    }
+    return a
+  }
+  const scopes = new Set(['FunctionDeclaration', 'ClassDeclaration', 'MethodDeclaration', 'ArrowFunction', 'FunctionExpression'])
+  const stack: (Definition | undefined)[] = []
+  const definitions: Definition[] = []
+  const references: { caller: Definition; target: string; line: number }[] = []
+  tree.iterate({
+    enter(cursor) {
+      const node = cursor.node
+      const line = lineAt(node.from)
+      const owner = stack.at(-1)
+      if (scopes.has(node.name)) {
+        const variable = node.parent?.name === 'VariableDeclaration' ? node.parent : null
+        const id = name(node) && node.name !== 'ArrowFunction' ? name(node)
+          : text(node.getChild('PropertyDefinition')) || (variable ? name(variable) : '')
+        if (!id) { stack.push(undefined); return }
+        const kind = node.name === 'ClassDeclaration' ? 'class' : node.name === 'MethodDeclaration' ? 'method' : 'function'
+        const params = text(node.getChild('ParamList')).replace(/^\(|\)$/g, '')
+        const guide: Definition = {
+          name: id, kind, line: lineAt((variable ?? node).from), end: lineAt(node.to - 1),
+          inputs: kind === 'class' ? text(node.getChild('extends')?.nextSibling) : params ||
+            (node.name === 'ArrowFunction' ? text(node.getChild('VariableDefinition')) : ''),
+          output: text(node.getChild('TypeAnnotation')).replace(/^:\s*/, ''), summary: '',
+          steps: [], outcomes: [], calls: [], callers: [],
+        }
+        if (node.name === 'ArrowFunction' && node.lastChild && node.lastChild.name !== 'Block') {
+          guide.outcomes.push({ line: lineAt(node.lastChild.from), text: 'Returns ' + text(node.lastChild) })
+        }
+        if (owner && owner.steps.length < 8) owner.steps.push({ line, text: 'Defines ' + id + ' here.' })
+        definitions.push(guide)
+        stack.push(guide)
+        return
+      }
+      if (!owner) return
+      if (node.name === 'CallExpression' && node.firstChild?.name === 'VariableName') {
+        references.push({ caller: owner, target: text(node.firstChild), line })
+      }
+      if (node.name === 'ReturnStatement' || node.name === 'ThrowStatement') {
+        if (owner.outcomes.length >= 6) return
+        const value = node.firstChild?.nextSibling
+        const jsx = value?.name === 'JSXElement'
+        if (jsx) owner.summary = 'Builds the interface described by the JSX returned below.'
+        owner.outcomes.push({ line, text: (node.name === 'ThrowStatement' ? 'Throws ' : 'Returns ') +
+          (!value || value.name === ';' ? 'undefined' : jsx ? 'JSX for the interface.' : text(value)) })
+      } else if (owner.steps.length < 8 && ['VariableDeclaration', 'IfStatement', 'TryStatement', 'CatchClause', 'CallExpression'].includes(node.name)) {
+        const hint = explain(node)
+        if (hint && hint.label !== 'Function' && owner.steps.at(-1)?.line !== line) owner.steps.push({ line, text: hint.text })
+      }
+    },
+    leave(node) { if (scopes.has(node.name)) stack.pop() },
+  })
+  const names = new Map<string, Definition | null>()
+  for (const def of definitions) names.set(def.name, names.has(def.name) ? null : def)
+  for (const { caller, target, line } of references) {
+    const callee = names.get(target)
+    if (!callee || callee === caller || callee.kind === 'method') continue
+    const link = (def: Definition, n: number) => ({ name: def.name, path: source.path, line: n, status: 'inferred' })
+    if (caller.calls.length < 8 && !caller.calls.some(c => c.line === callee.line)) caller.calls.push(link(callee, callee.line))
+    if (callee.callers.length < 8 && !callee.callers.some(c => c.line === line)) callee.callers.push(link(caller, line))
+  }
+  source.outline = definitions
+  source.definitions = definitions
+  let offset = source.script ? lines[source.start - 1] ?? 0 : 0
   return source.lines.map(line => {
     const start = offset
     offset += line.length + 1

@@ -53,3 +53,27 @@ def test_local_review_compares_commits_and_keeps_deleted_source(tmp_path: Path):
         assert client.get(f"{root}/{repo['id']}").status_code == 200
         assert client.post(url, json={"base": "HEAD", "head": "HEAD"}).json()["changes"] == []
         assert client.post(url, json={"base": "--help", "head": "HEAD"}).status_code == 400
+
+def test_compare_unrelated_folders_without_git(tmp_path):
+    original, copy = tmp_path / "parent", tmp_path / "copy"
+    for folder in [original, copy]:
+        folder.mkdir()
+        (folder / "same.py").write_text("unchanged = 1\n")
+    (original / "service.py").write_text("def score():\n    return 1\n")
+    (copy / "service.py").write_text("def score():\n    return 2\n")
+    (copy / "new.py").write_text("x = 1\n")
+    (original / "old.py").write_text("x = 2\n")
+    with TestClient(app, base_url="http://localhost") as client:
+        root = "/api/repositories"
+        repo = client.post(root, json={"source": "local", "location": str(copy)}).json()
+        (copy / "service.py").write_text("def score():\n    return 3\n")
+        result = client.post(f"{root}/{repo['id']}/compare",
+                             json={"original": {"source": "local", "location": str(original)}}).json()
+        added, removed, changed = result["changes"]
+        assert (added["status"], removed["status"], changed["status"]) == ("added", "removed", "modified")
+        assert changed["added"] == changed["removed"] == 1
+        assert [p["text"].strip() for p in changed["preview"]] == ["return 1", "return 2"]
+        for side in ("base", "head"):
+            url = f"{root}/{result[side]['id']}/source"
+            window = client.get(url, params={"node": "file:service.py", "explain": True}).json()
+            assert window["definitions"][0]["name"] == "score"

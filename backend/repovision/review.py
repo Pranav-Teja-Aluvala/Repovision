@@ -85,6 +85,7 @@ def compare(before: CodeGraph, after: CodeGraph) -> list[dict]:
                 by_path.setdefault((side, node["path"]), []).append(node)
 
     changes = []
+    preview_budget = 600
     for path in sorted(before.snapshot.files.keys() | after.snapshot.files.keys()):
         old = before.snapshot.files.get(path)
         new = after.snapshot.files.get(path)
@@ -101,7 +102,17 @@ def compare(before: CodeGraph, after: CodeGraph) -> list[dict]:
         graph = before if side == "base" else after
         file = graph.nodes["file:" + path]
         line = min(max(1, edits[0][1 if side == "base" else 3] + 1), file["end"]) if edits else 1
+        preview = []
+        for _, a, b, c, d in edits:
+            for version, lines, lo, hi in (("base", old_lines, a, b), ("head", new_lines, c, d)):
+                for i in range(lo, min(hi, lo + 4, lo + preview_budget)):
+                    preview.append({"side": version, "line": i + 1, "text": lines[i][:240]})
+                    preview_budget -= 1
+            if len(preview) >= 8 or not preview_budget:
+                break
         changes.append({
+            "added": sum(d - c for _, _, _, c, d in edits),
+            "removed": sum(b - a for _, a, b, _, _ in edits), "preview": preview,
             "path": path, "status": "added" if old is None else "removed" if new is None else "modified",
             "file": {"node": file, "side": side}, "line": line, "symbols": list(targets.values()),
         })

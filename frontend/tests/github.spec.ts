@@ -9,7 +9,7 @@ test('GitHub activity survives a rate limit and opens the exact commit pair', as
   // activity, and comparison so this test never depends on a public server.
   const sample = await (await request.get('/api/repositories/sample')).json()
   const activity = {
-    stars: 27, forks: 3, default_branch: 'main',
+    stars: 27, forks: 3, default_branch: 'main', original: 'example/upstream',
     commits: [
       { sha: head, parent, title: 'Change route planning', author: 'octo', date: '2026-03-15T12:00:00Z' },
       { sha: parent, parent: null, title: 'First commit', author: '', date: '2026-03-01T18:00:00Z' },
@@ -62,4 +62,14 @@ test('GitHub activity survives a rate limit and opens the exact commit pair', as
   expect(compared).toEqual({ base: parent, head })
   await expect(page.getByLabel('Base revision')).toHaveValue(parent)
   await expect(page.getByLabel('Head revision')).toHaveValue(head)
+  await page.getByRole('button', { name: 'Overview', exact: true }).click()
+  await page.getByRole('button', { name: 'Compare with example/upstream' }).click()
+  await expect(page.getByLabel('Original repository')).toHaveValue('example/upstream')
+  await page.getByRole('button', { name: 'Compare projects' }).click()
+  await page.getByRole('button', { name: 'Read original' }).click()
+  expect(compared).toEqual({ original: { source: 'github', location: 'example/upstream', ref: '' } })
+  await expect(page.locator('.reader-scroll')).toContainText('route = build_route')
+  await page.getByRole('button', { name: 'Close reader' }).click()
+  await page.getByRole('button', { name: 'Read copy' }).click()
+  await expect(page.locator('.reader-scroll')).toContainText('return build_route')
 })

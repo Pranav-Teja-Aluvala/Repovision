@@ -144,3 +144,9 @@ def test_review_reuses_the_matching_archive_only(monkeypatch):
     assert calls == [PARENT]
     assert before.ref == PARENT and after.ref == HEAD
     assert after.files is current.files and current.ref == "feature/demo"
+
+def test_activity_includes_parent_when_github_reports_a_fork(remote):
+    _, responses = remote
+    responses.extend([{"stargazers_count": 0, "forks_count": 1, "default_branch": "main",
+                       "parent": {"full_name": "example/original"}}, []])
+    assert api.github.activity(snapshot())["original"] == "example/original"

@@ -62,7 +62,7 @@ export function StartScreen({ open, openLocal, previousError, recovery }: {
       <div className="welcome-hero">
         <div className="welcome-copy">
           <h1 id="welcome-title">Explore your<br/>codebase.</h1>
-          <p>Trace a call across files, review a commit, or read the source one line at a time.</p>
+          <p>Follow a feature across files. See what each function does and what changed from the original.</p>
           <form className="welcome-form" onSubmit={event => openIndex(event)}>
             <div className="welcome-input">
               <Github size={22} aria-hidden="true"/>
