@@ -50,6 +50,27 @@
       button { font-size: .79rem; padding-inline: .58rem; }
       .choices { border-radius: 16px; }
     }
+    header { padding-top: 1.25rem; }
+    .orbit { display: block; width: min(100%, 400px); height: auto; margin: auto; }
+    .actions a, button, nav a { transition: transform .22s cubic-bezier(.2,.8,.3,1.4), box-shadow .22s, color .2s, background .2s; }
+    .primary { background: linear-gradient(120deg,#0068db,#5340cb); box-shadow: inset 0 1px 2px #fff5, 0 5px 15px #4230c52e; align-items: center; gap: .65rem; }
+    .primary::after { content: "↓"; transition: transform .2s; }
+    .primary:hover { text-decoration: none; box-shadow: 0 8px 24px #4935d645; }
+    button:hover { color: var(--ink); background: light-dark(#ffffff70,#ffffff10); }
+    :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+    @media (max-width: 410px) { .choices { display: grid; grid-template-columns: 1fr 1fr; width: 100%; } }
+    @media (prefers-reduced-motion: no-preference) {
+      html { scroll-behavior: smooth; }
+      .actions a:hover, nav a:hover, button:hover { transform: translateY(-2px); }
+      .primary:hover::after { transform: translateY(3px); }
+      .actions a:active, button:active { transform: scale(.95); }
+      figure:not([hidden]) img { animation: lift .46s cubic-bezier(.16,.8,.25,1); transform-origin: 50% 15%; }
+      header h1, header p, .actions { animation: enter .55s ease-out backwards; }
+      header p { animation-delay: .06s; }
+      .actions { animation-delay: .12s; }
+      @keyframes enter { from { opacity: 0; transform: translateY(10px); } }
+      @keyframes lift { from { opacity: .3; transform: perspective(1200px) rotateX(-6deg) translateY(10px) scale(.98); } }
+    }
   </style>
 </head>
 <body>
@@ -60,6 +81,7 @@
   </nav>
   <main>
     <header>
+      <canvas class="orbit" width="800" height="300" aria-hidden="true"></canvas>
       <h1>Where does this call go?</h1>
       <p>Open a GitHub repository or local folder. Follow a feature across files, read whole functions, and compare a copy with its original.</p>
       <div class="actions">
@@ -120,6 +142,108 @@
         })
       })
     })
+    // Project three inclined rings and the cube into the same perspective.
+    const canvas = document.querySelector('.orbit')
+    const ctx = canvas.getContext('2d')
+    const motion = matchMedia('(prefers-reduced-motion: reduce)')
+    const colors = ['#418afa','#9362ff','#13bcb4']
+    let yaw = .62, tilt = .52, time = 0, frame = 0, last = 0
+    let targetYaw = yaw, targetTilt = tilt
+
+    function draw() {
+      ctx.setTransform(2,0,0,2,400,150)
+      ctx.clearRect(-200,-75,400,150)
+      const glow = ctx.createRadialGradient(0,0,5,0,0,75)
+      glow.addColorStop(0,'#805aff55')
+      glow.addColorStop(1,'#805aff00')
+      ctx.fillStyle = glow
+      ctx.fillRect(-75,-75,150,150)
+      const project = (x,y,z) => {
+        const k = 600/(600-z)
+        return [x*k,y*k,z,k]
+      }
+      const dots = []
+      colors.forEach((color,i) => {
+        const a = (i-1)*.28 + (yaw-.62)*.2
+        const orbit = t => {
+          const x = 139*Math.cos(t), z = 139*Math.sin(t)
+          const y = z*Math.sin(tilt*.43)
+          return project(x*Math.cos(a)-y*Math.sin(a), x*Math.sin(a)+y*Math.cos(a), z*Math.cos(tilt*.43))
+        }
+        ctx.beginPath()
+        for (let j=0;j<=120;j++) {
+          const [x,y] = orbit(j*Math.PI/60)
+          ctx.lineTo(x,y)
+        }
+        ctx.strokeStyle = color+'56'
+        ctx.lineWidth = .85
+        ctx.stroke()
+        for (let j=0;j<4;j++) dots.push({p:orbit(time*(.58+i*.11)+j*Math.PI/2+i*.84+yaw),color})
+      })
+      function dot({p:[x,y,z,k],color}) {
+        ctx.beginPath()
+        ctx.arc(x,y,4.3*k,0,Math.PI*2)
+        ctx.shadowColor = color
+        ctx.shadowBlur = 15
+        ctx.fillStyle = color
+        ctx.fill()
+        ctx.shadowBlur = 0
+        ctx.strokeStyle = '#ffffffcc'
+        ctx.stroke()
+      }
+      dots.filter(d=>d.p[2]<0).forEach(dot)
+      const vertices = Array.from({length:8},(_,i)=>{
+        const x=i&1?25:-25, y=i&2?25:-25, z=i&4?25:-25
+        const angle = yaw + time*1.25
+        const depth=z*Math.cos(angle)-x*Math.sin(angle)
+        return project(x*Math.cos(angle)+z*Math.sin(angle), y*Math.cos(tilt)-depth*Math.sin(tilt), y*Math.sin(tilt)+depth*Math.cos(tilt))
+      })
+      const faces = [[0,1,3,2],[4,5,7,6],[0,2,6,4],[1,3,7,5],[0,1,5,4],[2,3,7,6]]
+      const shades = [['#bdabff','#8252f5'],['#a5ccff','#453bdd'],['#825aff','#291899']]
+      faces.map((ids,i)=>({points:ids.map(id=>vertices[id]),shade:shades[Math.floor(i/2)]}))
+        .filter(f=>f.points.reduce((sum,p)=>sum+p[2],0)>4*25*25/600)
+        .forEach(({points,shade})=>{
+          const grad=ctx.createLinearGradient(-15,-28,15,32)
+          grad.addColorStop(0,shade[0])
+          grad.addColorStop(1,shade[1])
+          ctx.beginPath()
+          points.forEach(([x,y])=>ctx.lineTo(x,y))
+          ctx.closePath()
+          ctx.fillStyle=grad
+          ctx.fill()
+          ctx.strokeStyle='#ffffffb0'
+          ctx.stroke()
+        })
+      dots.filter(d=>d.p[2]>=0).forEach(dot)
+    }
+    function tick(now) {
+      frame = 0
+      time = Math.min(4.5,time+Math.min(50,now-(last||now))/1000)
+      last = now
+      yaw += (targetYaw-yaw)*.12
+      tilt += (targetTilt-tilt)*.12
+      draw()
+      if (time<4.5 || Math.abs(yaw-targetYaw)+Math.abs(tilt-targetTilt)>.001) animate()
+    }
+    function animate() {
+      if (!frame && !motion.matches) frame=requestAnimationFrame(tick)
+    }
+    const hero = document.querySelector('header')
+    hero.addEventListener('pointermove',e=>{
+      if (motion.matches || e.pointerType==='touch') return
+      const box=hero.getBoundingClientRect()
+      targetYaw=.62+((e.clientX-box.left)/box.width-.5)*1.6
+      targetTilt=.35+(e.clientY-box.top)/box.height*.36
+      animate()
+    })
+    hero.addEventListener('pointerleave',()=>{ targetYaw=.62; targetTilt=.52; animate() })
+    motion.addEventListener('change',()=>{
+      cancelAnimationFrame(frame)
+      frame=0
+      animate()
+    })
+    draw()
+    animate()
   </script>
 </body>
 </html>
