@@ -9,6 +9,8 @@
 
 [![Waypoint files and their connected Python symbols in the interactive graph](docs/assets/bubble-map.jpg)](docs/architecture.md#map-views)
 
+[Explore the Waypoint request in your browser](docs/waypoint.md)
+
 ### Try it locally
 
 From this checkout on Windows with Python 3.11+ and Node.js 22.12+, run `.\start.ps1 -Setup` in PowerShell. Open [Repovision](http://127.0.0.1:8765/) and choose **Try demo → Start reading**. Follow `create_route` into `plan_route`, select the error case to see its source, then switch from **Definition** to **Line**. The sample runs offline after setup.
