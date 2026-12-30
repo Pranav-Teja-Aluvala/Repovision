@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Waypoint request trace · Repovision</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101316;color:#eef4f6;font:16px/1.6 system-ui,sans-serif}main{max-width:1040px;margin:auto;padding:clamp(24px,5vw,64px)}a{color:#9edcc1}h1{font-size:clamp(29px,5vw,52px);line-height:1.12;max-width:19em}h2{margin:0}.layout{display:grid;grid-template-columns:180px minmax(0,1fr);gap:20px}nav{display:grid;align-content:start;gap:6px}nav a{padding:8px 12px;border-radius:6px;text-decoration:none}nav a[aria-current]{background:#263a31;color:white}section{background:#192025;border:1px solid #34434a;border-radius:10px;padding:20px;margin-bottom:12px}pre{overflow:auto;background:#0e1316;padding:14px;border-radius:6px;font-size:14px}.path,i{color:#a2b2bc}.line{display:block}.line i{display:inline-block;min-width:3ch;margin-right:1em;user-select:none;font-style:normal}.line{white-space:pre}pre code{font-size:0}.line{font:14px/1.7 monospace}@media(max-width:700px){.layout{display:block}nav{display:flex;flex-wrap:wrap;margin-bottom:16px}section{padding:14px}}
+</style><main><a href="./">Repovision</a><h1>Where does POST /routes go?</h1><p>Follow a request through Waypoint and find the line that rejects an unsupported destination.</p><div class="layout"><nav aria-label="Functions"><a href="#create_route">Request handler</a><a href="#plan_route">Route planner</a><a href="#allowed_to_serve">Destination policy</a><a href="#service_enabled">Supported zones</a><a href="#build_route">Accepted route</a></nav><div><section id="create_route"><h2>Request handler</h2><p>Every route request enters here. Both stop names pass to the planner.</p><p class="path">api.py · lines 22–26</p><pre><code><span class="line"><i>22</i>@app.post(&quot;/routes&quot;)</span>
+<span class="line"><i>23</i>def create_route(origin: str, destination: str):</span>
+<span class="line"><i>24</i>    &quot;&quot;&quot;Plan and score a delivery route.&quot;&quot;&quot;</span>
+<span class="line"><i>25</i>    record_request(&quot;route&quot;)</span>
+<span class="line"><i>26</i>    return plan_route(origin, destination)</span></code></pre><a href="https://github.com/Pranav-Teja-Aluvala/Repovision/blob/main/examples/waypoint/waypoint/api.py#L22-L26">Open source on GitHub ↗</a></section><section id="plan_route"><h2>Route planner</h2><p>The service-area check runs before any distance or ETA calculation.</p><p class="path">routing.py · lines 7–13</p><pre><code><span class="line"><i>7</i>def plan_route(origin: str, destination: str) -&gt; Route:</span>
+<span class="line"><i>8</i>    &quot;&quot;&quot;Resolve both stops, check service eligibility, and build a scored route.&quot;&quot;&quot;</span>
+<span class="line"><i>9</i>    start = find_stop(origin)</span>
+<span class="line"><i>10</i>    end = find_stop(destination)</span>
+<span class="line"><i>11</i>    if not allowed_to_serve(end):</span>
+<span class="line"><i>12</i>        raise ValueError(&quot;Destination is outside the service area.&quot;)</span>
+<span class="line"><i>13</i>    return build_route(start, end)</span></code></pre><a href="https://github.com/Pranav-Teja-Aluvala/Repovision/blob/main/examples/waypoint/waypoint/routing.py#L7-L13">Open source on GitHub ↗</a></section><section id="allowed_to_serve"><h2>Destination policy</h2><p>The planner passes the destination stop to this policy.</p><p class="path">policy.py · lines 5–7</p><pre><code><span class="line"><i>5</i>def allowed_to_serve(stop: Stop) -&gt; bool:</span>
+<span class="line"><i>6</i>    &quot;&quot;&quot;Check the stop&#x27;s service zone against current policy.&quot;&quot;&quot;</span>
+<span class="line"><i>7</i>    return service_enabled(zone_for(stop.zone))</span></code></pre><a href="https://github.com/Pranav-Teja-Aluvala/Repovision/blob/main/examples/waypoint/waypoint/policy.py#L5-L7">Open source on GitHub ↗</a></section><section id="service_enabled"><h2>Supported zones</h2><p>Only core and outer zones pass. Follow the return value back to the planner.</p><p class="path">service_area.py · lines 5–7</p><pre><code><span class="line"><i>5</i>def service_enabled(zone: str) -&gt; bool:</span>
+<span class="line"><i>6</i>    &quot;&quot;&quot;Allow the currently covered delivery zones.&quot;&quot;&quot;</span>
+<span class="line"><i>7</i>    return zone in {&quot;core&quot;, &quot;outer&quot;}</span></code></pre><a href="https://github.com/Pranav-Teja-Aluvala/Repovision/blob/main/examples/waypoint/waypoint/service_area.py#L5-L7">Open source on GitHub ↗</a></section><section id="build_route"><h2>Accepted route</h2><p>Eligible stops reach the distance, ETA and priority calculations.</p><p class="path">routing.py · lines 16–19</p><pre><code><span class="line"><i>16</i>def build_route(start: Stop, end: Stop) -&gt; Route:</span>
+<span class="line"><i>17</i>    &quot;&quot;&quot;Calculate distance, ETA, and priority for one route.&quot;&quot;&quot;</span>
+<span class="line"><i>18</i>    distance = distance_between(start, end)</span>
+<span class="line"><i>19</i>    return Route(start, end, distance, estimate_minutes(distance), choose_priority(end))</span></code></pre><a href="https://github.com/Pranav-Teja-Aluvala/Repovision/blob/main/examples/waypoint/waypoint/routing.py#L16-L19">Open source on GitHub ↗</a></section></div></div></main>
+<script>
+const sections = [...document.querySelectorAll('section')];
+function select() {
+  const chosen = sections.find(section => '#' + section.id === location.hash) || sections[0];
+  sections.forEach(section => { section.hidden = section !== chosen; });
+  document.querySelectorAll('nav a').forEach(link => {
+    if (link.hash === '#' + chosen.id) link.setAttribute('aria-current','location');
+    else link.removeAttribute('aria-current');
+  });
+}
+window.addEventListener('hashchange', select);
+select();
+</script></html>

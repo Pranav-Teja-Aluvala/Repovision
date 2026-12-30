@@ -9,7 +9,7 @@
 
 [![Waypoint files and their connected Python symbols in the interactive graph](docs/assets/bubble-map.jpg)](docs/architecture.md#map-views)
 
-[Explore the Waypoint request in your browser](docs/waypoint.md)
+[Explore the Waypoint request in your browser](https://pranav-teja-aluvala.github.io/Repovision/waypoint.html)
 
 ### Try it locally
 
